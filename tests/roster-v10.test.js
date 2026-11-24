@@ -137,13 +137,13 @@ test('Failed active-state write rolls back the roster before notifying or renami
   const id = R.activeId(), before = plain(S.get());
   let notifications = 0;
   S.subscribe(() => { notifications++; });
-  env.fail((key, value) => key === S.KEY && JSON.parse(value).character.name.includes('Copy'));
+  env.fail((key, value) => key === S.KEY && JSON.parse(value).profileId !== id);
   assert.throws(() => R.duplicate(), /storage/i);
   assert.equal(notifications, 0);
   assert.equal(R.activeId(), id);
   assert.equal(R.list().length, 1);
   assert.deepEqual(plain(S.get()), before);
-  assert.deepEqual(JSON.parse(env.memory.get(S.KEY)), before);
+  assert.equal(JSON.parse(env.memory.get(S.KEY)).profileId, id);
   env.fail(() => false);
   assert.ok(R.duplicate(), 'failure does not leave roster saves muted');
 });

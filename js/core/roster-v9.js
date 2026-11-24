@@ -35,6 +35,7 @@
     return migrated;
   }
   function write(value) {
+    if (window.CharacterStorage) return window.CharacterStorage.writeJSON(KEY, value);
     try { localStorage.setItem(KEY, JSON.stringify(value)); }
     catch (error) { throw new Error('Characters could not be saved. Browser storage may be full. Export a backup before freeing space. No character was replaced.'); }
   }
@@ -60,14 +61,24 @@
     }
     return roster;
   }
-  function saveCurrent() {
-    if (muted) return;
+  function saveCurrent(data = S.get(), reason = 'roster:save') {
+    if (muted) {
+      writeReference(currentId);
+      return;
+    }
     const roster = ensure();
     const index = roster.profiles.findIndex(profile => profile.id === currentId);
     if (index < 0) throw new Error('This character is no longer in the roster. Export it before continuing.');
-    roster.activeId = currentId;
-    roster.profiles[index] = summary(S.get(), currentId, roster.profiles[index].createdAt);
+    let needsReference = true;
+    try { needsReference = JSON.parse(localStorage.getItem(S.KEY) || 'null')?.storageFormat !== 'roster-reference-v1'; } catch (_) {}
+    const previous = needsReference ? clone(roster) : null;
+    roster.profiles[index] = summary(data, currentId, roster.profiles[index].createdAt);
     write(roster);
+    // Retry an interrupted legacy migration. Do not let a stale full snapshot
+    // override newer roster edits on the next launch, or redirect another tab.
+    if (needsReference) {
+      try { writeReference(roster.activeId); } catch (error) { write(previous); throw error; }
+    }
   }
   function list() { return ensure().profiles.map(({ data, ...metadata }) => ({ ...metadata, portrait: data?.character?.portrait || metadata.portrait || '' })); }
   function activeId() { return currentId; }
@@ -175,8 +186,38 @@
     return id;
   }
 
-  currentId = ensure().activeId;
-  S.subscribe(saveCurrent);
+  function writeReference(id) {
+    const reference = { storageFormat: 'roster-reference-v1', profileId: id };
+    if (window.CharacterStorage) window.CharacterStorage.writeJSON(S.KEY, reference);
+    else {
+      try { localStorage.setItem(S.KEY, JSON.stringify(reference)); }
+      catch (error) { throw new Error('Character reference could not be saved to browser storage. No character was replaced.'); }
+    }
+  }
+  const initialRoster = ensure();
+  currentId = S.loadedProfileId() || initialRoster.activeId;
+  // Old releases kept an additional full active snapshot. Preserve its latest
+  // edits before replacing only that redundant snapshot with a small reference.
+  if (!S.loadedProfileId()) {
+    const data = S.get();
+    const matches = profile => profile.data?.character?.name === data.character.name
+      && profile.data?.character?.classKey === data.character.classKey;
+    let profile = initialRoster.profiles.find(p => p.id === currentId);
+    if (!matches(profile)) {
+      profile = initialRoster.profiles.find(matches);
+      if (!profile) {
+        profile = summary(data, uid(initialRoster));
+        initialRoster.profiles.push(profile);
+      }
+      currentId = profile.id;
+    }
+    initialRoster.activeId = currentId;
+    initialRoster.profiles[initialRoster.profiles.findIndex(p => p.id === currentId)] = summary(data, currentId, profile.createdAt);
+    // If migration cannot fit, retain the old snapshot and roster. A later save
+    // retries safely; the storage warning remains available to the UI.
+    try { write(initialRoster); writeReference(currentId); } catch (error) { console.error(error); }
+  }
+  S.setPersistence(saveCurrent);
   window.CharacterRoster = { KEY, LEGACY_KEY, list, activeId, saveCurrent, switchTo, create, duplicate, remove, exportAll, importAll, importCharacter };
   window.V7SRoster = window.CharacterRoster;
 })();

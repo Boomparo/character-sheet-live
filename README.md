@@ -81,3 +81,11 @@ Rules: [D&D 2024 Exhaustion](https://www.dndbeyond.com/sources/dnd/br-2024/rules
 - Validation: `node --test tests/*.test.js`, existing browser suites, and `node tests/equipment-browser-v10.cjs` in desktop/mobile layouts, including offline catalogs and PWA upgrade from V10.2.2.
 
 Equipment source: [Mage Hand Press Firearms (2024)](https://magehandpress.com/2025/02/firearms-5e2024/). SRD mechanical profiles: [5e-bits/5e-database, 2024 equipment](https://github.com/5e-bits/5e-database/blob/main/src/2024/en/5e-SRD-Equipment.json), SRD 5.2.1, CC BY 4.0.
+
+## V10.3.1: Safe storage for multiple JSON imports
+
+- Profiles are stored once in the roster. The active-state key now holds a small profile reference instead of a duplicate character. Existing full snapshots migrate without discarding newer edits; mismatched snapshots are recovered as separate profiles. Standalone JSON exports still contain the entire character.
+- Imported characters, switches, edits and Undo commit before changing in-memory state. Failed storage writes preserve the previous character and Undo history. Tabs keep their own profile identity, and background edits do not change the profile selected for the next launch.
+- Downloaded equipment and spell definitions use Cache Storage. Quota recovery evicts only their two legacy generated cache keys, never profiles, Homebrew definitions, legacy backups or unrelated data. Offline built-in definitions remain available.
+- Storage errors distinguish full capacity from blocked access and offer Export all characters. Backups remain available after a failed import.
+- Regression coverage includes a real Chromium quota reproduction of the previous release, file uploads on desktop/mobile, lossless migration, independent tabs, cache eviction and atomic failure/Undo. Run the browser reproduction with `NODE_PATH=/path/to/node_modules CHROMIUM_PATH=/path/to/chromium BASELINE_DIR=/path/to/V10.3.0 node tests/storage-browser-v10.cjs`.

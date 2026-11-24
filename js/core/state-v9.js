@@ -6,7 +6,7 @@
   const KEY = 'character-sheet-v9';
   const LEGACY_KEYS = ['character-sheet-v7s', 'occultist-sheet-v1'];
   const SCHEMA_VERSION = 20;
-  const APP_VERSION = '10.3.0-equipment';
+  const APP_VERSION = '10.3.1-storage';
   const HISTORY_LIMIT = 20;
   const A = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
   const ITEM_LOCATIONS = ['equipped', 'worn', 'carried', 'back', 'ground', 'storage'];
@@ -530,8 +530,17 @@
     }
   }
 
+  let loadedProfileId = '';
   function load() {
     const current = readStorage(KEY);
+    if (current?.storageFormat === 'roster-reference-v1') {
+      const roster = readStorage('character-sheet-v9-roster');
+      const profile = roster?.profiles?.find(p => p.id === current.profileId)
+        || roster?.profiles?.find(p => p.id === roster.activeId) || roster?.profiles?.[0];
+      if (!profile?.data) throw new Error('The saved character reference could not be read. Existing storage was left unchanged.');
+      loadedProfileId = profile.id;
+      return normalize(profile.data, { skipAbilityMigration: true });
+    }
     if (current) return normalize(current, { skipAbilityMigration: true });
     for (const legacyKey of LEGACY_KEYS) {
       const legacy = readStorage(legacyKey);
@@ -546,6 +555,7 @@
 
   let state = load();
   let timer = 0;
+  let persistence = null;
   const listeners = new Set();
   const undoStack = [];
 
@@ -564,14 +574,21 @@
     }
   }
 
+  function commit(next, reason) {
+    if (persistence) return persistence(next, reason);
+    if (window.CharacterStorage) return window.CharacterStorage.writeJSON(KEY, next);
+    if (!writeStorage(KEY, next)) throw new Error('Character could not be saved. Browser storage may be full. Export a backup before freeing space.');
+  }
+
   function persist() {
     timer = 0;
-    normalize(state, { skipAbilityMigration: true });
-    return writeStorage(KEY, state);
+    commit(normalize(clone(state), { skipAbilityMigration: true }), 'state:save');
+    return true;
   }
 
   function save() {
     clearTimeout(timer);
+    if (persistence) return persist();
     timer = setTimeout(persist, 80);
   }
 
@@ -584,34 +601,38 @@
   function update(mutator, reason = 'update') {
     if (typeof mutator !== 'function') throw new TypeError('State update requires a function.');
     const before = shouldTrack(reason) ? clone(state) : null;
-    mutator(state);
-    state = normalize(state, { skipAbilityMigration: true });
+    const candidate = clone(state);
+    mutator(candidate);
+    const replacement = normalize(candidate, { skipAbilityMigration: true });
+    if (persistence) commit(replacement, reason);
+    state = replacement;
     if (before && JSON.stringify(before) !== JSON.stringify(state)) recordUndo(before, reason);
-    save();
+    if (!persistence) save();
     notify(reason);
     return state;
   }
 
   function replace(next, reason = 'replace', options = {}) {
-    const replacement = normalize(next || {}, { skipAbilityMigration: Number(next?.schemaVersion) >= SCHEMA_VERSION });
-    // Profile switches must be durable before changing memory, history or notifying UI.
-    if (options.persist && !writeStorage(KEY, replacement)) {
-      throw new Error('Character could not be saved. Browser storage may be full. Export a backup before freeing space.');
-    }
+    const replacement = normalize(clone(next || {}), { skipAbilityMigration: Number(next?.schemaVersion) >= SCHEMA_VERSION });
+    // Commit before changing memory, history or notifying UI.
+    if (persistence || options.persist) commit(replacement, reason);
     if (/^roster:/.test(String(reason || ''))) clearHistory();
     const before = shouldTrack(reason) ? clone(state) : null;
     state = replacement;
     if (before && JSON.stringify(before) !== JSON.stringify(state)) recordUndo(before, reason);
-    if (options.persist) { clearTimeout(timer); timer = 0; } else save();
+    if (persistence || options.persist) { clearTimeout(timer); timer = 0; } else save();
     notify(reason);
     return state;
   }
 
   function undo() {
-    const entry = undoStack.pop();
+    const entry = undoStack[undoStack.length - 1];
     if (!entry) return null;
-    state = normalize(entry.before, { skipAbilityMigration: true });
-    save();
+    const replacement = normalize(clone(entry.before), { skipAbilityMigration: true });
+    if (persistence) commit(replacement, 'history:undo');
+    undoStack.pop();
+    state = replacement;
+    if (!persistence) save();
     notify('history:undo');
     return { reason: entry.reason, at: entry.at };
   }
@@ -656,6 +677,8 @@
     KEY, LEGACY_KEYS, SCHEMA_VERSION, APP_VERSION, A, ITEM_LOCATIONS,
     get: () => state,
     update, replace, save, flush, undo, history, clearHistory,
+    loadedProfileId: () => loadedProfileId,
+    setPersistence(handler) { clearTimeout(timer); timer = 0; persistence = handler; },
     fresh: () => normalize(baseState(), { skipAbilityMigration: true }),
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     modifier, signed, clone, uid, normalize, imageToThumb, imageDataToThumb

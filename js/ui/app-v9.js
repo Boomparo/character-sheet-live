@@ -2427,15 +2427,28 @@
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-open-hp][role="button"]')) { event.preventDefault(); openHp(); }
     });
-    window.addEventListener('pagehide', () => { S.flush(); Roster?.saveCurrent(); });
+    window.addEventListener('character-storage-error', event => showStorageWarning(event.detail));
+    window.addEventListener('character-storage-saved', () => { const banner = $('#storageWarning'); if (banner) banner.remove(); });
+    window.addEventListener('pagehide', () => { try { S.flush(); } catch (error) { console.error(error); } });
+  }
+
+  function showStorageWarning(message) {
+    let banner = $('#storageWarning');
+    if (!banner) {
+      banner = document.createElement('aside');
+      banner.id = 'storageWarning'; banner.className = 'storage-warning'; banner.setAttribute('role', 'alert');
+      document.body.prepend(banner);
+    }
+    banner.innerHTML = `<span>${esc(message)}</span><button type="button" data-export-roster>Export all characters</button>`;
   }
 
   function initialize() {
     ensureDialogs();
     bind();
     S.subscribe(() => renderAll());
-    C.reconcileDerived();
+    try { C.reconcileDerived(); } catch (error) { showStorageWarning(error.message); }
     renderAll();
+    if (window.CharacterStorage?.lastError()) showStorageWarning(window.CharacterStorage.lastError());
   }
 
   document.addEventListener('DOMContentLoaded', initialize, { once: true });

@@ -36,14 +36,17 @@
       classes: ['Occultist'], source: String(source.source || 'Homebrew Occultist'), homebrew: !String(source.source || '').startsWith('2024')
     };
   }
-  function readCache() {
+  async function readCache() {
     try {
-      const value = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      const value = window.CharacterStorage ? await window.CharacterStorage.cacheRead(CACHE_KEY) : JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
       if (value && Array.isArray(value.spells) && Date.now() - Number(value.savedAt || 0) < CACHE_MS) return value.spells;
     } catch (error) {}
     return null;
   }
-  function writeCache(spells) { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), spells })); } catch (error) {} }
+  async function writeCache(spells) {
+    await window.CharacterStorage?.cacheWrite(CACHE_KEY, { savedAt: Date.now(), spells });
+  }
+
   function merge(spells = []) {
     const byName = new Map();
     for (const spell of spells) byName.set(String(spell.name || '').toLowerCase(), spell);
@@ -57,14 +60,14 @@
   async function load(force = false) {
     if (memory && !force) return merge(memory);
     if (!force) {
-      const cached = readCache();
+      const cached = await readCache();
       if (cached) { memory = cached; return merge(memory); }
     }
     try {
       const response = await fetch(SPELLS_URL, { cache: 'force-cache' });
       if (!response.ok) throw new Error(`Spell catalog HTTP ${response.status}`);
       memory = (await response.json()).map(normalizeSrd);
-      writeCache(memory);
+      await writeCache(memory);
     } catch (error) { memory = []; }
     return merge(memory);
   }

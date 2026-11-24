@@ -172,17 +172,18 @@
     curated('pouch', 'Pouch', 'Adventuring Gear', 5, 'sp', { itemType: 'container', isContainer: true, capacity: '6 lb. within 1/5 cubic foot', weight: 1 })
   ];
 
-  function readCache() {
+  async function readCache() {
     try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      const cached = window.CharacterStorage ? await window.CharacterStorage.cacheRead(CACHE_KEY) : JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
       if (cached && Array.isArray(cached.items) && Date.now() - Number(cached.savedAt || 0) < CACHE_MS) return cached.items;
     } catch (error) {}
     return null;
   }
 
-  function writeCache(items) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), items })); } catch (error) {}
+  async function writeCache(items) {
+    await window.CharacterStorage?.cacheWrite(CACHE_KEY, { savedAt: Date.now(), items });
   }
+
 
   async function fetchJson(url) {
     const response = await fetch(url, { cache: 'force-cache' });
@@ -202,13 +203,13 @@
   async function load(force = false) {
     if (memory && !force) return memory;
     if (!force) {
-      const cached = readCache();
+      const cached = await readCache();
       if (cached) { memory = mergeCatalog(cached); return memory; }
     }
     try {
       const [equipment, magic] = await Promise.all([fetchJson(EQUIPMENT_URL), fetchJson(MAGIC_URL)]);
       const remote = [...equipment.map(normalizeEquipment), ...magic.map(normalizeMagic)];
-      writeCache(remote);
+      await writeCache(remote);
       memory = mergeCatalog(remote);
     } catch (error) {
       memory = mergeCatalog([]);
