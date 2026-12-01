@@ -942,7 +942,7 @@
       const classState = activeState(state);
       const choices = classState.choices || (classState.choices = {});
       for (const [key, raw] of Object.entries(selections || {})) {
-        if(key==='advancement'||/^feat\d+$/.test(key))continue;
+        if(key==='advancement'||/^(?:feat\d+|epicBoon19)$/.test(key))continue;
         const value = Array.isArray(raw) ? raw.map(entry => String(entry || '')) : String(raw || '');
         choices[key] = value;
         if (definition?.id === 'treasureHunter' && key === 'subclass') choices.subclassConfirmed = !!value;
@@ -950,7 +950,7 @@
       state.character.level = target;
       if(advancement?.ok){
         state.character.advancements=[...(state.character.advancements||[]).filter(e=>e.level!==target),advancement.entry];
-        choices[`feat${target}`]=[Feats.get(advancement.entry.featId).name];
+        choices[target===19?'epicBoon19':`feat${target}`]=[Feats.get(advancement.entry.featId).name];
       }
       const nextMax = D.hpMax(state);
       state.character.hp.max = nextMax;

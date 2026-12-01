@@ -61,7 +61,7 @@
   const featureMatchesSubclass = (feature, value) => feature?.kind !== 'subclass' || featureSubclassDefinition(feature)?.id === subclassDefinition(value)?.id;
 
   const hasFeat=(name,source)=>window.CharacterFeats?.has(name,source)??(Origin.backgroundFeat(source)===name);
-  const featGrantSource=(name,source)=>Origin.backgroundFeat(source)===name?Origin.BACKGROUND.name:`Level ${window.CharacterFeats?.entries(source).find(e=>window.CharacterFeats.get(e.featId)?.name===name)?.level || '?'} Feat`;
+  const featGrantSource=(name,source)=>Origin.backgroundFeat(source)===name?Origin.BACKGROUND.name:`Level ${window.CharacterFeats?.entries(source).find(e=>window.CharacterFeats.get(e.featId)?.name===name||(name==='Defence'&&e.featId==='defense'))?.level || '?'} Feat`;
   const resilientSave=(key,source)=>window.CharacterFeats?.resilient(key,source)??(Origin.backgroundFeat(source)==='Resilient'&&Origin.background(source).resilientAbility===key);
 
   function ability(abilityKey, value) {
@@ -419,7 +419,8 @@
 
   function armorValue(formula, value) {
     const dexterity = mod('DEX', value);
-    const dexterityPart = formula.dex ? (formula.cap == null ? dexterity : Math.min(formula.cap, dexterity)) : 0;
+    const cap=formula.cap===2&&hasFeat('Medium Armor Master',state(value))?3:formula.cap;
+    const dexterityPart = formula.dex ? (cap == null ? dexterity : Math.min(cap, dexterity)) : 0;
     return number(formula.base, 10) + dexterityPart + number(formula.enhancement, 0);
   }
 
@@ -467,7 +468,7 @@
     if (source.character.acMode === 'manual') return { value: armorClass(source), label: 'Manual AC', parts: [['Manual AC', armorClass(source)]] };
     const armor = equippedArmor(source);
     const parts = [[armor.item ? 'Armor' : 'Base', armor.item ? `${armor.name}: ${armor.base}` : 'Unarmored: 10']];
-    if (armor.dex) parts.push(['DEX', `${signed(mod('DEX', source))}${armor.cap != null ? ` (max +${armor.cap})` : ''}`]);
+    if (armor.dex) parts.push(['DEX', `${signed(mod('DEX', source))}${armor.cap != null ? ` (max +${armor.cap===2&&hasFeat('Medium Armor Master',source)?3:armor.cap})` : ''}`]);
     if (armor.enhancement) parts.push(['Armor enhancement', signed(armor.enhancement)]);
     const itemBonus = itemAcBonus(source); if (itemBonus) parts.push(['Equipped items', signed(itemBonus)]);
     const relicBonus = relicAcBonus(source); if (relicBonus) parts.push(['Prepared relics', signed(relicBonus)]);
@@ -521,7 +522,7 @@
   function deathSaveBreakdown(value) {
     const source = state(value), items = itemSaveBonus('death', source), relics = relicSaveBonus('death', source);
     const bonus = items + relics + d20Penalty(source);
-    return { value: bonus, target: Math.max(2, 10 - bonus), parts: [
+    return { value: bonus, advantage:hasFeat('Durable',source), target: Math.max(2, 10 - bonus), parts: [
       ...(items ? [['Equipped items', signed(items)]] : []), ...(relics ? [['Prepared relics', signed(relics)]] : []), ...exhaustionParts(source) ] };
   }
 
@@ -548,12 +549,14 @@
   function speed(value) {
     const source = state(value);
     if (exhaustion(source) >= 6 || Rules.speedIsZero(conditions(source))) return 0;
-    return Math.max(0, baseSpeed(source) + itemSpeedBonus(source) + relicSpeedBonus(source) - Rules.exhaustionSpeedPenalty(exhaustion(source)) - encumbrance(source).speedPenalty);
+    return Math.max(0, baseSpeed(source) + (hasFeat('Speedy',source)?10:0) + (hasFeat('Boon of Speed',source)?30:0) + itemSpeedBonus(source) + relicSpeedBonus(source) - Rules.exhaustionSpeedPenalty(exhaustion(source)) - encumbrance(source).speedPenalty);
   }
 
   function speedBreakdown(value) {
     const source = state(value);
     const parts = [['Base Speed', `${baseSpeed(source)} ft.`]];
+    if(hasFeat('Speedy',source))parts.push(['Speedy','+10 ft.']);
+    if(hasFeat('Boon of Speed',source))parts.push(['Boon of Speed','+30 ft.']);
     const itemBonus = itemSpeedBonus(source); if (itemBonus) parts.push(['Equipped items', `${signed(itemBonus)} ft.`]);
     const relicBonus = relicSpeedBonus(source); if (relicBonus) parts.push(['Prepared relics', `${signed(relicBonus)} ft.`]);
     const penalty = Rules.exhaustionSpeedPenalty(exhaustion(source)); if (penalty) parts.push(['Exhaustion', `−${penalty} ft.`]);
@@ -568,7 +571,7 @@
     if (source.character.hp.auto === false) return Math.max(1, number(source.character.hp.max, 1));
     const tough = hasFeat('Tough',source) ? 2 * level(source) : 0;
     const definition = activeClass(source);
-    return (definition?.hpMax ? definition.hpMax(level(source), mod('CON', source)) : T.hpMax(level(source), mod('CON', source))) + tough;
+    return (definition?.hpMax ? definition.hpMax(level(source), mod('CON', source)) : T.hpMax(level(source), mod('CON', source))) + tough + (hasFeat('Boon of Fortitude',source)?40:0);
   }
 
   function hp(value) {
@@ -588,6 +591,7 @@
     const average = definition?.hitDieAverage || Math.floor(first / 2) + 1;
     const parts = [[`${definition?.name || 'Class'} Hit Die`, `${first} + ${Math.max(0, characterLevel - 1)} × ${average}`], ['CON per level', `${signed(constitution)} × ${characterLevel}`]];
     if (hasFeat('Tough',source)) parts.push([`Tough · ${featGrantSource('Tough',source)}`, `+${2 * characterLevel}`]);
+    if(hasFeat('Boon of Fortitude',source))parts.push(['Boon of Fortitude','+40']);
     return { value: hpMax(source), parts };
   }
 
@@ -624,6 +628,7 @@
     if (source.character.classKey === 'occultist' && level(source) >= 2 && selected.mysticSkill === name) add('Student mystiky', entries.length ? 2 : 1);
     if (source.character.classKey === 'occultist' && name === 'MagBlock' && level(source) >= 6) add('Blokování magie');
     if (source.character.classKey === 'occultist' && name === 'Insight' && number(activeClassState(source).sciences?.astrologie) >= 5) add('Moudrost vesmíru', 2);
+    for(const grant of window.CharacterFeats?.skillGrants(source)||[])if(grant.name===name)add(grant.source,grant.status);
     return entries;
   }
 
@@ -703,6 +708,8 @@
     if (kind === 'skill' && Origin.species(source)?.id === 'city_goblin_lukys_campaign' && ['Deception', 'Insight', 'Intimidation', 'Persuasion'].includes(key)) {
       hints.push({ kind, key, mode: 'advantage', source: 'City Goblin · Child of the Street', condition: 'When dealing with criminals and society outcasts.' });
     }
+    if(kind==='save'&&key==='CON'&&hasFeat('War Caster',source))hints.push({kind,key,mode:'advantage',source:'War Caster',condition:'When maintaining Concentration.'});
+    if(kind==='skill'&&key==='Stealth'&&hasFeat('Skulker',source))hints.push({kind,key,mode:'advantage',source:'Skulker',condition:'When taking the Hide action during combat.'});
     return hints;
   }
 
@@ -730,6 +737,7 @@
       }
       if (grantSource && !entry.sources.includes(grantSource)) entry.sources.push(grantSource);
     };
+    for(const e of window.CharacterFeats?.entries(source)||[])if(e.featId==='weapon-master')add(e.choices?.weapon,'Weapon Master');
     if (source.character.classKey !== 'treasureHunter') return entries;
     if (level(source) >= 1) add('Whip', 'Mistr biče');
     unique(choices(source).weaponMasteries).forEach(weapon => add(weapon, 'Weapon Mastery'));
@@ -751,6 +759,7 @@
       if (!entry) { entry = { name, sources: [] }; result[category].push(entry); }
       if (grantSource && !entry.sources.includes(grantSource)) entry.sources.push(grantSource);
     };
+    for(const [category,grants] of Object.entries(window.CharacterFeats?.proficiencies(source)||{}))for(const grant of grants)add(category,grant.name,grant.source);
     const definition = activeClass(source);
     (definition?.armor || []).forEach(name => add('armor', name, definition.name));
     (definition?.weapons || []).forEach(name => add('weapons', name, definition.name));
@@ -808,6 +817,7 @@
         add('conditionImmunities', 'Frightened', relicSource);
       }
     }
+    for(const entry of window.CharacterFeats?.entries(source)||[])if(entry.featId==='boon-of-energy-resistance')for(const type of entry.choices?.resistances||[])add('resistances',type,'Boon of Energy Resistance');
     if (conditions(source).includes('Petrified')) add('resistances', 'All', 'Petrified');
     return result;
   }
@@ -916,26 +926,36 @@
       const dice = String(canonicalName).toLowerCase() === 'whip' && source.character.classKey === 'treasureHunter' && level(source) >= 1 ? '1d6' : item.damage || raw.damage?.damage_dice || '—';
       const type = item.damageType || raw.damage?.damage_type?.name || '';
       const damageAbility = item.damageAbility === 'none' || (item.damageAbility !== 'auto' && weaponProperties(item).some(value => /^Firearm\*?$/i.test(value.trim()))) ? 0 : mod(abilityKey, source);
-      const damageModifier = damageAbility + weaponDamageBonus(item);
+      const dueling=hasFeat('Dueling',source)&&!/ranged/i.test(`${item.category||''} ${raw.weapon_range||''}`)&&!weaponProperties(item).some(p=>/Two.Handed/i.test(p))&&inventory(source).filter(w=>isWeapon(w)&&isItemEquipped(w)).length===1?2:0;
+      const damageModifier = damageAbility + weaponDamageBonus(item)+dueling;
       const masteryProperty = item.mastery || raw.mastery?.name || raw.mastery || Rules.weaponMastery(canonicalName) || '';
       const selectedMasteries = choices(source).weaponMasteries || [];
       const masterySources = [];
       if (String(canonicalName).toLowerCase() === 'whip' && source.character.classKey === 'treasureHunter' && level(source) >= 1) masterySources.push('Mistr biče');
       if (selectedMasteries.some(name => String(name).toLowerCase() === String(canonicalName).toLowerCase() || String(name).toLowerCase() === String(item.name || '').toLowerCase())) masterySources.push('Weapon Mastery');
+      if((window.CharacterFeats?.entries(source)||[]).some(e=>e.featId==='weapon-master'&&e.choices?.weapon===canonicalName))masterySources.push('Weapon Master');
       const activeMastery = masterySources.length ? masteryProperty : '';
       const ammoType = weaponAmmunitionType(item);
       const firearm = !!item.firearm || (item.tags || []).includes('firearm') || (/bullet/i.test(ammoType) && /ranged/i.test(`${item.category || ''} ${raw.weapon_range || ''}`));
       const effects = hasFeat('Savage Attacker',source) ? [{ name: 'Savage Attacker', source: featGrantSource('Savage Attacker',source), summary: Origin.BACKGROUND.feats['Savage Attacker'].description }] : [];
+      const ranged=/ranged/i.test(`${item.category||''} ${raw.weapon_range||''}`);
+      const properties=weaponProperties(item).join(' ');
+      const archery=ranged&&hasFeat('Archery',source)?2:0;
+      for(const name of ['Sharpshooter','Great Weapon Master','Crossbow Expert','Piercer','Slasher','Crusher','Polearm Master','Dual Wielder','Two-Weapon Fighting','Great Weapon Fighting','Dueling','Thrown Weapon Fighting']) {
+        if(!hasFeat(name,source))continue;
+        const relevant=name==='Sharpshooter'?ranged:name==='Great Weapon Master'?/Heavy/i.test(properties):name==='Crossbow Expert'?/crossbow/i.test(canonicalName):name==='Piercer'?/piercing/i.test(type):name==='Slasher'?/slashing/i.test(type):name==='Crusher'?/bludgeoning/i.test(type):true;
+        if(relevant)effects.push({name,source:'PHB 2024',summary:(window.CharacterFeats.catalog.find(f=>f.name===name)?.description||'').replace(/\bPB\b/g,`PB (${pb(source)})`)});
+      }
       return {
-        ...item, ability: abilityKey, hit: mod(abilityKey, source) + pb(source) + enhancement + d20Penalty(source),
+        ...item, ability: abilityKey, hit: mod(abilityKey, source) + pb(source) + enhancement + d20Penalty(source) + archery,
         damage: `${dice}${damageModifier ? ` ${signed(damageModifier)}` : ''}${type ? ` ${type}` : ''}`,
         headerDamage: `${dice}${damageModifier ? signed(damageModifier) : ''}`, damageDice: dice, damageModifier, damageType: type,
-        damageBreakdown: [['Weapon dice', dice], ['Ability damage', signed(damageAbility)], ...(weaponDamageBonus(item) ? [['Weapon bonuses', signed(weaponDamageBonus(item))]] : [])],
+        damageBreakdown: [['Weapon dice', dice], ['Ability damage', signed(damageAbility)], ...(dueling?[['Dueling','+2']]:[]), ...(weaponDamageBonus(item) ? [['Weapon bonuses', signed(weaponDamageBonus(item))]] : [])],
         mastery: activeMastery, masteryProperty, masterySources,
         masteryDescription: activeMastery ? Rules.MASTERY_PROPERTIES?.[activeMastery] || window.CharacterEquipment?.MASTERY_HELP?.[activeMastery] || '' : '',
         ammunitionType: ammoType, firearm,
         rangeText: String(canonicalName).toLowerCase() === 'whip' && source.character.classKey === 'treasureHunter' ? '15 ft.' : weaponRange(item), propertiesText: weaponProperties(item).join(', '), effects,
-        attackBreakdown: [['Ability', `${abilityKey} ${signed(mod(abilityKey, source))}`], ['Proficiency Bonus', signed(pb(source))], ...(enhancement ? [['Weapon bonuses', signed(enhancement)]] : []), ...exhaustionParts(source)]
+        attackBreakdown: [['Ability', `${abilityKey} ${signed(mod(abilityKey, source))}`], ['Proficiency Bonus', signed(pb(source))], ...(enhancement ? [['Weapon bonuses', signed(enhancement)]] : []), ...(archery?[['Archery','+2']]:[]), ...exhaustionParts(source)]
       };
     });
   }

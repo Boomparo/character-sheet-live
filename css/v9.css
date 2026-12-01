@@ -288,3 +288,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .level-feat-preview .changed b { color:#e9c57b; }
 .level-feat-preview small { color:var(--muted); }
 @media(max-width:600px) { .feat-picker .form-grid.two { grid-template-columns:1fr; } }
+
+.feat-browser-filters { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.feat-source-link { color:#e7c17f; font-size:.8rem; }
+@media(max-width:600px) { .feat-browser-filters { grid-template-columns:1fr; } }

@@ -10,11 +10,11 @@ async function check(browser,url,mobile){
  const wizard=async()=>{await page.locator('#builderBtn').click();await page.locator('[data-builder-tab="levelup"]').click();await page.locator('[data-level-up-open]').click();while(await page.locator('[data-level-up-next]').count())await page.locator('[data-level-up-next]').click();};
  const before=await gameplay(),original=await page.evaluate(()=>({id:CharacterRoster.activeId(),hit:CharacterDerived.weaponAttacks()[0].hit}));
  await wizard();assert.equal(await page.locator('[data-level-up-choice="feat4"]').count(),0);assert.equal(await page.locator('[data-level-up-finish]').isDisabled(),true);
- await page.locator('#levelUpFeat').selectOption('ability-score-improvement');assert.match(await page.locator('.level-feat-rules').innerText(),/above 20/);
+ await page.locator('#levelUpFeat').selectOption('ability-score-improvement');assert.match(await page.locator('.level-feat-rules').innerText(),/maximum 20/);
  await page.locator('#levelUpAbility1').selectOption('DEX');assert.equal(await gameplay(),before,'Draft preview never changes stored character');
  assert.match(await page.locator('.level-feat-preview').innerText(),/14.*16/s);assert.match(await page.locator('.level-feat-preview').innerText(),/Dagger/);
  await page.locator('[data-level-up-back]').click();await page.locator('[data-level-up-next]').click();assert.equal(await page.locator('#levelUpAbility1').inputValue(),'DEX');
- assert.equal(await page.locator('#levelUpFeat option[value="alert"]').evaluate(el=>el.disabled),true,'Existing background feat cannot be selected twice');
+ assert.match(await page.locator('#levelUpFeat option[value="alert"]').innerText(),/LOCKED.*Already acquired/,'An acquired feat remains readable but cannot be applied twice');
  await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-asi-preview.png`)});
  const footer=await page.locator('[data-level-up-finish]').boundingBox();assert.ok(footer.y+footer.height<= (mobile?844:1000));
  await page.locator('[data-level-up-finish]').click();assert.equal(await page.evaluate(()=>CharacterDerived.ability('DEX')),16);assert.equal(await page.evaluate(()=>CharacterDerived.weaponAttacks()[0].hit),original.hit+1);

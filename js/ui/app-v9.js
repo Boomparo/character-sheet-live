@@ -230,7 +230,7 @@
     const abilityCards = S.A.map(ability => {
       const save = D.saveMod(ability, source);
       const mode = D.effectiveRollMode('save', ability, source);
-      return `<button type="button" class="ability ability-v9" data-stat-detail="save:${ability}"><span class="ability-key">${ability}</span><strong class="ability-mod">${S.signed(D.mod(ability, source))}</strong><span class="ability-score"><small>SCORE</small><b>${D.ability(ability, source)}</b></span><span class="ability-save ${D.isSaveProficient(ability, source) ? 'prof' : ''}"><small>SAVE</small><b>${D.isSaveProficient(ability, source) ? '●' : '○'} ${save == null ? 'FAIL' : S.signed(save)}</b></span>${rollIndicator(mode)}</button>`;
+      return `<button type="button" class="ability ability-v9" data-stat-detail="save:${ability}"><span class="ability-key">${ability}</span><strong class="ability-mod">${S.signed(D.mod(ability, source))}</strong><span class="ability-score"><small>SCORE</small><b>${D.ability(ability, source)}</b></span><span class="ability-save ${D.isSaveProficient(ability, source) ? 'prof' : ''}"><small>SAVE</small><b>${D.isSaveProficient(ability, source) ? '●' : '○'} ${save == null ? 'FAIL' : S.signed(save)}</b></span>${rollIndicator(mode)}${situationalIndicator(D.situationalRollHints('save',ability,source))}</button>`;
     }).join('');
     const coolDots = Array.from({ length: coolTotal }, (_, index) => `<button type="button" class="cool-dot ${index < coolLeft ? 'filled' : ''}" data-cool-adjust="${index < coolLeft ? 1 : -1}" aria-label="${index < coolLeft ? 'Spend' : 'Restore'} Cool Point"></button>`).join('');
     const conditionChips = c.conditions.map(condition => `<span class="chip accent condition-chip"><button type="button" class="condition-info" data-stat-detail="condition:${esc(condition)}">${esc(Rules.conditionName(condition))}</button><button type="button" data-condition-remove="${esc(condition)}" aria-label="Remove ${esc(condition)}">×</button></span>`).join('');
@@ -378,7 +378,7 @@
     const saves = source.character.deathSaves, dead = saves.dead || D.exhaustion(source) >= 6, disabled = saves.stable || dead;
     const roll = D.deathSaveBreakdown(source);
     const dots = (key, label) => `<div class="death-save-line ${key}"><b>${label}</b><div>${[1,2,3].map(index => `<button type="button" class="death-dot ${index <= saves[key] ? 'filled' : ''}" data-death-save="${key}" data-count="${index <= saves[key] ? index - 1 : index}" aria-label="${label} ${index} of 3" aria-pressed="${index <= saves[key]}" ${disabled?'disabled':''}></button>`).join('')}</div></div>`;
-    return `<section class="death-saves-panel"><div class="section-head"><h2>DEATH SAVING THROWS</h2><span class="chip ${dead?'danger':''}">${dead?'DEAD':saves.stable?'STABLE':'UNCONSCIOUS'}</span></div>${dots('successes','Successes')}${dots('failures','Failures')}<div class="death-roll-entry"><label>Natural d20<input type="number" id="deathSaveRoll" min="1" max="20" step="1" inputmode="numeric" placeholder="1–20" ${disabled?'disabled':''}></label><button type="button" class="small-btn primary" data-death-record ${disabled?'disabled':''}>Record roll</button></div><label class="check-label"><input id="hpCriticalHit" type="checkbox"> Next damage at 0 HP is a Critical Hit (2 failures)</label><div class="death-save-actions"><button type="button" class="small-btn" data-death-natural="1" ${disabled?'disabled':''}>Natural 1 · 2 failures</button><button type="button" class="small-btn primary" data-death-natural="20" ${disabled?'disabled':''}>Natural 20 · 1 HP</button><button type="button" class="small-btn" data-death-stabilize ${disabled?'disabled':''}>Stabilize</button><button type="button" class="small-btn ghost" data-history-undo>Undo</button></div><small>Death Save ${S.signed(roll.value)}${roll.parts.length ? ` (${roll.parts.map(([name,value])=>`${esc(name)} ${esc(value)}`).join(' · ')})` : ''}. ${roll.target > 19 ? 'Only a natural 20 succeeds.' : `Natural ${roll.target}+ succeeds.`} Natural 1: 2 failures; natural 20: regain 1 HP. Three successes: Stable. Three failures: Dead. Healing or stabilization clears both counters.</small></section>`;
+    return `<section class="death-saves-panel"><div class="section-head"><h2>DEATH SAVING THROWS</h2><span class="chip ${dead?'danger':''}">${dead?'DEAD':saves.stable?'STABLE':'UNCONSCIOUS'}</span></div>${dots('successes','Successes')}${dots('failures','Failures')}<div class="death-roll-entry"><label>Natural d20<input type="number" id="deathSaveRoll" min="1" max="20" step="1" inputmode="numeric" placeholder="1–20" ${disabled?'disabled':''}></label><button type="button" class="small-btn primary" data-death-record ${disabled?'disabled':''}>Record roll</button></div><label class="check-label"><input id="hpCriticalHit" type="checkbox"> Next damage at 0 HP is a Critical Hit (2 failures)</label><div class="death-save-actions"><button type="button" class="small-btn" data-death-natural="1" ${disabled?'disabled':''}>Natural 1 · 2 failures</button><button type="button" class="small-btn primary" data-death-natural="20" ${disabled?'disabled':''}>Natural 20 · 1 HP</button><button type="button" class="small-btn" data-death-stabilize ${disabled?'disabled':''}>Stabilize</button><button type="button" class="small-btn ghost" data-history-undo>Undo</button></div><small>${roll.advantage?'Advantage · Durable. ':''}Death Save ${S.signed(roll.value)}${roll.parts.length ? ` (${roll.parts.map(([name,value])=>`${esc(name)} ${esc(value)}`).join(' · ')})` : ''}. ${roll.target > 19 ? 'Only a natural 20 succeeds.' : `Natural ${roll.target}+ succeeds.`} Natural 1: 2 failures; natural 20: regain 1 HP. Three successes: Stable. Three failures: Dead. Healing or stabilization clears both counters.</small></section>`;
   }
 
   function actionCard(record, depth = 0) {
@@ -506,7 +506,7 @@
     return `<div class="feature-choices"><div class="eyebrow">REQUIRED CHOICES</div>${definitions.map(definition => {
       const raw = selectedChoices[definition.key];
       const values = Array.isArray(raw) ? raw : [raw || ''];
-      if (/^feat\d+$/.test(definition.key)) {
+      if (/^(?:feat\d+|epicBoon19)$/.test(definition.key)) {
         const record=window.CharacterFeats?.records(source).find(e=>e.level===feature.level);
         return `<div class="choice-field choice-summary"><b>${esc(definition.label)}</b><span>${esc(record?.name || values.filter(Boolean).join(' · ') || 'Not recorded')}</span><small>${record ? 'Applied to your stats. Saved with Level Up.' : 'Legacy choice retained. Ability Scores have not been changed automatically.'}</small></div>`;
       }
@@ -555,7 +555,7 @@
     return `<article class="row-card feature-card ${open?'open':''} depth-${Math.min(depth,3)} ${feature.level>D.level(source)?'locked':''} ${choiceMissing?'choice-missing':''}" data-search-anchor="feature:${esc(feature.id)}" data-feature-family="${family?esc(feature.id):''}">
       <div class="row-main-wrap"><button type="button" class="row-main" data-feature-toggle="${esc(feature.id)}" aria-expanded="${open}"><span><strong>${esc(ruleLabel(feature.name))}</strong><span class="row-meta"><span>Level ${feature.level}</span>${subclassFeature?`<span>${esc(ruleLabel(subclassFeature.name))}</span>`:''}${feature.kind==='origin'?'<span>Origin</span>':''}<span class="badge">${esc(action)}</span>${family&&members.length>1?`<span>${members.length-1} related rules</span>`:''}${choiceMissing?'<span class="feature-choice-alert">Choice needed</span>':''}</span></span><span aria-hidden="true">${open?'⌄':'›'}</span></button><button type="button" class="favorite ${favorite?'on':''}" data-feature-favorite="${esc(feature.id)}" aria-label="Favorite ${esc(ruleLabel(feature.name))}" aria-pressed="${favorite}">★</button></div>
       ${feature.level<=D.level(source)?featureFactsHtml(feature,source,family):''}
-      <div class="row-detail">${feature.level<=D.level(source)?featureWeaponPicker(feature.id,source):''}${rulesText(feature.fullText||feature.summary,source)}${source.character.classKey==='treasureHunter'?featureChoices(feature,source):''}${use}${children?`<div class="feature-related"><h3>Related rules and upgrades</h3>${children}</div>`:''}</div>
+      <div class="row-detail">${feature.level<=D.level(source)?featureWeaponPicker(feature.id,source):''}${feature.kind==='feat'&&feature.sourceURL?'<small>Rules summary</small>':''}${rulesText(feature.fullText||feature.summary,source)}${feature.sourceURL?`<a class="feat-source-link" href="${esc(feature.sourceURL)}" target="_blank" rel="noopener noreferrer">Full rules · PHB 2024</a>`:''}${source.character.classKey==='treasureHunter'?featureChoices(feature,source):''}${use}${children?`<div class="feature-related"><h3>Related rules and upgrades</h3>${children}</div>`:''}</div>
     </article>`;
   }
 
@@ -1160,7 +1160,7 @@
       {feature:{name:'Student of Mysticism'},definition:{key:'mysticLanguage',label:'Language',count:1,type:'select',options:['Hebrew','Egyptian','Sanskrit','Enochian']}},
       {feature:{name:'Student of Mysticism'},definition:{key:'mysticSkill',label:'Skill',count:1,type:'select',options:['Arcana','History','Insight','Medicine','Religion']}}
     ]:[];
-    return T.features.filter(f=>f.level===target).flatMap(feature=>(T.choiceDefinitions?.[feature.id]||[]).filter(d=>!/^feat\d+$/.test(d.key)).map(definition=>({feature,definition})));
+    return T.features.filter(f=>f.level===target).flatMap(feature=>(T.choiceDefinitions?.[feature.id]||[]).filter(d=>!/^(?:feat\d+|epicBoon19)$/.test(d.key)).map(definition=>({feature,definition})));
   }
   function levelUpPreview() {
     const source=state(),target=Math.min(D.classDefinition(source).maxLevel,D.level(source)+1);
@@ -1172,18 +1172,24 @@
     return preview;
   }
   function levelUpFeatChoice(source,target,preview) {
-    const draft=local.levelUpSelections.advancement||{},feat=Feats.get(draft.featId),mode=draft.mode||'+2',keys=Object.keys(draft.abilities||{}),result=Feats.validate(source,target,draft);
-    const abilitySelect=(id,selected,exclude='',allowed=S.A)=>`<select id="${id}" data-level-feat-field="ability"><option value="">Choose Ability Score…</option>${allowed.map(k=>`<option value="${k}" ${k===selected?'selected':''} ${k===exclude||D.ability(k,source)+(feat?.kind==='asi'&&mode==='+2'?2:1)>20?'disabled':''}>${k} · ${D.ability(k,source)} → ${D.ability(k,source)+(feat?.kind==='asi'&&mode==='+2'?2:1)}</option>`).join('')}</select>`;
+    const draft=local.levelUpSelections.advancement||{},feat=Feats.get(draft.featId),mode=draft.mode||'+2',keys=Object.keys(draft.abilities||{}),result=Feats.validate(source,target,draft),eligibility=feat?Feats.unavailable(feat,source,target):'';
+    const abilitySelect=(id,selected,exclude='',allowed=S.A)=>`<select id="${id}" data-level-feat-field="ability"><option value="">Choose Ability Score…</option>${allowed.map(k=>`<option value="${k}" ${k===selected?'selected':''} ${k===exclude||(feat?.kind==='asi'&&D.ability(k,source)+(mode==='+2'?2:1)>20)||(feat?.id==='resilient'&&D.isSaveProficient(k,source))?'disabled':''}>${k} · ${D.ability(k,source)} → ${feat?.kind==='asi'?D.ability(k,source)+(mode==='+2'?2:1):Math.min(feat?.maxScore||20,D.ability(k,source)+1)}</option>`).join('')}</select>`;
     let fields='';
     if(feat?.kind==='asi')fields=`<label>Increase<select id="levelUpAsiMode" data-level-feat-field="mode"><option value="+2" ${mode==='+2'?'selected':''}>+2 to one Ability Score</option><option value="+1/+1" ${mode==='+1/+1'?'selected':''}>+1 to two Ability Scores</option></select></label><div class="form-grid two"><label>First Ability Score${abilitySelect('levelUpAbility1',keys[0]||'',keys[1]||'')}</label>${mode==='+1/+1'?`<label>Second Ability Score${abilitySelect('levelUpAbility2',keys[1]||'',keys[0]||'')}</label>`:''}</div>`;
-    if(feat?.kind==='ability')fields=`<label>Ability Score (+1)${abilitySelect('levelUpAbility1',keys[0]||'','',feat.abilities||S.A)}</label>`;
+    if(feat?.kind==='ability')fields=`<label>Ability Score (+1)${abilitySelect('levelUpAbility1',keys[0]||'','',feat.abilities?.length?feat.abilities:S.A)}</label>`;
     if(feat?.kind==='skills')fields=Array.from({length:3},(_,i)=>`<label>Proficiency ${i+1}<select data-level-feat-field="skill" data-feat-skill="${i}"><option value="">Choose skill or tool…</option>${Origin.PROFICIENCY_CHOICES.map(k=>`<option value="${esc(k)}" ${draft.choices?.skills?.[i]===k?'selected':''} ${draft.choices?.skills?.some((v,j)=>j!==i&&v===k)||D.skillStatus(k,source)>0||D.proficiencyEntries(source).tools.some(t=>t.name===k)||D.proficiencyEntries(source).vehicles.some(t=>t.name===k)?'disabled':''}>${esc(k)}</option>`).join('')}</select></label>`).join('');
+    if(feat)fields+=Feats.extraFields(feat,source,target,draft).map(field=>Array.from({length:field.count},(_,i)=>{
+      const chosen=field.count>1?draft.choices?.[field.key]?.[i]:draft.choices?.[field.key];
+      return `<label>${esc(field.label)}${field.count>1?' '+(i+1):''}<select data-level-feat-field="extra" data-feat-extra="${field.key}" data-extra-index="${i}" data-extra-count="${field.count}" ${field.options.length?'':'disabled'}><option value="">${field.options.length?'Choose…':'Choose the spell list first…'}</option>${field.options.map(value=>`<option value="${esc(value)}" ${value===chosen?'selected':''} ${field.count>1&&draft.choices?.[field.key]?.some((v,j)=>j!==i&&v===value)?'disabled':''}>${esc(value)}</option>`).join('')}</select></label>`;
+    }).join('')).join('');
+    const query=(local.levelFeatSearch||'').trim().toLowerCase(),category=local.levelFeatCategory||'all';
+    const visible=Feats.catalog.filter(f=>(f.id===draft.featId)||((category==='all'||f.category===category)&&`${f.name} ${f.description}`.toLowerCase().includes(query)));
     const stats=S.A.filter(k=>D.ability(k,source)!==D.ability(k,preview)).map(k=>[k,D.ability(k,source),D.ability(k,preview)]);
     stats.push(['Max HP',D.hpMax(source),D.hpMax(preview)],['AC',D.armorClass(source),D.armorClass(preview)],['Initiative',S.signed(D.initiative(source)),S.signed(D.initiative(preview))]);
     if(source.character.classKey==='occultist')stats.push(['Spell Save DC',D.spellDC(source),D.spellDC(preview)],['Spell Attack',S.signed(D.spellAttack(source)),S.signed(D.spellAttack(preview))]);
     const weapons=D.weaponAttacks(source),nextWeapons=D.weaponAttacks(preview);
     const attacks=nextWeapons.map(w=>{const before=weapons.find(a=>a.id===w.id);return before?`<p><b>${esc(w.name)}</b><br>HIT ${S.signed(before.hit)} → ${S.signed(w.hit)} · DMG ${esc(before.damage)} → ${esc(w.damage)}</p>`:'';}).join('');
-    return `<section class="level-up-choice feat-picker"><label>Feat or Ability Score Improvement<select id="levelUpFeat" data-level-feat-field="feat"><option value="">Choose…</option>${Feats.catalog.map(f=>{const reason=Feats.unavailable(f,source,target);return `<option value="${f.id}" ${f.id===draft.featId?'selected':''} ${reason?'disabled':''}>${esc(f.name)}${reason?' · '+esc(reason):' · '+esc(f.category)}</option>`;}).join('')}</select></label><small>SRD 2024 & campaign library</small>${feat?`<article class="level-feat-rules"><h3>${esc(feat.name)}</h3><div class="row-meta">${esc(feat.category)} · ${esc(feat.source)}${feat.prerequisite?' · '+esc(feat.prerequisite):''}</div><p>${nl(feat.description)}</p></article>${fields}<p id="levelUpValidation" class="${result.ok?'complete':'warning'}" role="status">${result.ok?'Choices complete. Review your changes below.':esc(result.errors.join(' '))}</p>`:'<p>Choose an option to read its rules and make the required choices.</p>'}</section>${feat?`<section class="level-feat-preview" aria-label="Level Up stat preview"><h3>After Level Up</h3>${levelUpStatsHtml(stats)}${attacks}<small>Current damage is retained. Nothing is saved until Apply.${source.character.hp.auto===false?' Manual Max HP remains under your control in Character Builder.':''}</small></section>`:''}`;
+    return `<section class="level-up-choice feat-picker"><div class="feat-browser-filters"><label>Search Feats<input id="levelFeatSearch" type="search" value="${esc(local.levelFeatSearch||'')}" placeholder="Name or benefit…"></label><label>Category<select id="levelFeatCategory" data-level-feat-filter><option value="all">All categories</option>${['General','Origin','Fighting Style','Epic Boon','Campaign'].map(c=>`<option ${category===c?'selected':''}>${c}</option>`).join('')}</select></label></div><label>Feat or Ability Score Improvement<select id="levelUpFeat" data-level-feat-field="feat"><option value="">Choose…</option>${visible.map(f=>{const reason=Feats.unavailable(f,source,target);return `<option value="${f.id}" ${f.id===draft.featId?'selected':''}>${esc(f.name)} · ${reason?'LOCKED · '+esc(reason):esc(f.category)}</option>`;}).join('')}</select></label><small>75 PHB 2024 + campaign Defence · ${visible.length} shown. Open locked options to read their requirements.</small>${feat?`<article class="level-feat-rules"><h3>${esc(feat.name)}</h3><div class="row-meta">${esc(feat.category)} · ${esc(feat.source)}${feat.requirements?.length?' · '+esc(feat.requirements.map(Feats.requirementText).join(' OR ')):''}</div>${eligibility?`<p id="levelUpValidation" class="warning" role="status">${esc(eligibility)}</p>`:''}<small>Rules summary</small><p>${nl(feat.description)}</p>${feat.sourceURL?`<a class="feat-source-link" href="${esc(feat.sourceURL)}" target="_blank" rel="noopener noreferrer">Full rules · PHB 2024, p. ${feat.page}</a>`:''}</article>${eligibility?'':fields}${eligibility?'':`<p id="levelUpValidation" class="${result.ok?'complete':'warning'}" role="status">${result.ok?'Choices complete. Review your changes below.':esc(result.errors.join(' '))}</p>`}`:'<p>Choose an option to read its rules and make the required choices.</p>'}</section>${feat&&!eligibility?`<section class="level-feat-preview" aria-label="Level Up stat preview"><h3>After Level Up</h3>${levelUpStatsHtml(stats)}${attacks}<small>Current damage is retained. Nothing is saved until Apply.${source.character.hp.auto===false?' Manual Max HP remains under your control in Character Builder.':''}</small></section>`:''}`;
   }
 
   function levelUpChoiceField(feature, definition, source) {
@@ -1212,6 +1218,7 @@
     const target = D.level(state()) + 1;
     local.levelUpStep = 0;
     local.levelUpProfileId=Roster?.activeId();
+    local.levelFeatSearch='';local.levelFeatCategory='all';
     local.levelUpSelections = Object.fromEntries(levelUpChoiceDefinitions(target).map(({ definition }) => [definition.key, S.clone(D.classState(state()).choices[definition.key] || (definition.count > 1 ? [] : ''))]));
     if(Feats.slots(state()).includes(target))local.levelUpSelections.advancement={featId:'',abilities:{},choices:{}};
     renderLevelUpWizard(); showDialog('#levelUpDialog');
@@ -2219,16 +2226,23 @@
       renderTacticsDialog();
       return;
     }
+    if(target.hasAttribute('data-level-feat-filter')){local.levelFeatCategory=target.value;renderLevelUpWizard();return;}
     if(target.dataset.levelFeatField) {
       let draft=local.levelUpSelections.advancement||{};
       if(target.dataset.levelFeatField==='feat')draft={featId:target.value,mode:'+2',abilities:{},choices:{}};
       else {
         const feat=Feats.get(draft.featId);
         draft.mode=$('#levelUpAsiMode')?.value||'+2';
-        if(target.dataset.levelFeatField==='mode')draft.abilities={};
+        if(target.dataset.levelFeatField==='extra') {
+          const key=target.dataset.featExtra,index=Number(target.dataset.extraIndex),count=Number(target.dataset.extraCount);
+          draft.choices=draft.choices||{};
+          if(count>1){draft.choices[key]=[...(draft.choices[key]||[])];draft.choices[key][index]=target.value;}else draft.choices[key]=target.value;
+          if(key==='spellList'){delete draft.choices.cantrips;delete draft.choices.spell;}
+          if(key==='skill')delete draft.choices.expertise;
+        } else if(target.dataset.levelFeatField==='mode')draft.abilities={};
         else if(feat?.kind==='asi'||feat?.kind==='ability') {
           const first=$('#levelUpAbility1')?.value,second=$('#levelUpAbility2')?.value;
-          draft.abilities={};if(first)draft.abilities[first]=feat.kind==='asi'&&draft.mode==='+2'?2:1;
+          draft.abilities={};if(first)draft.abilities[first]=feat.kind==='asi'?(draft.mode==='+2'?2:1):(D.ability(first,state())>=(feat.maxScore||20)?0:1);
           if(second)draft.abilities[second]=(draft.abilities[second]||0)+1;
         } else if(feat?.kind==='skills')draft.choices={skills:$$('[data-feat-skill]').map(e=>e.value)};
       }
@@ -2323,6 +2337,7 @@
       const next = $('#featureSearch'); next.focus(); next.setSelectionRange(position, position);
       return;
     }
+    if(target.id==='levelFeatSearch'){const start=target.selectionStart;local.levelFeatSearch=target.value;renderLevelUpWizard();$('#levelFeatSearch').focus();$('#levelFeatSearch').setSelectionRange(start,start);return;}
     if(target.id==='ruleBrowserSearch'){renderRuleBrowser();return;}
     if (target.id === 'globalSearch') { renderGlobalSearch(); return; }
     if (target.id === 'itemSearch') {
