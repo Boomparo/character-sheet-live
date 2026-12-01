@@ -1,0 +1,68 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const root=path.resolve(__dirname,'..'),output=process.env.SCREENSHOT_DIR||path.resolve(root,'../description-verification');
+const server=http.createServer((q,r)=>{const p=new URL(q.url,'http://localhost').pathname,f=path.join(root,p==='/'?'index.html':p);try{r.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':'text/html');r.end(fs.readFileSync(f));}catch{r.statusCode=404;r.end();}});
+async function check(browser,base,mobile){
+  const errors=[],context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile}),page=await context.newPage();
+  context.setDefaultTimeout(15000);context.setDefaultNavigationTimeout(30000);
+  page.on('pageerror',e=>errors.push(e.message));await page.route('https://raw.githubusercontent.com/**',r=>r.abort());
+  console.log('Opening',mobile?'mobile':'desktop');await page.goto(base);await page.waitForFunction(()=>window.CharacterItemDescriptions);
+  const go=async id=>{await page.locator(`[data-page-dot="${id}"]`).click();await page.waitForFunction(id=>{const tabs=[...document.querySelectorAll('[data-page-dot]')],p=document.querySelector('#pager');return Math.abs(p.scrollLeft-p.clientWidth*tabs.findIndex(t=>t.dataset.pageDot===id))<1;},id);};
+  const ids=await page.evaluate(()=>{
+    CharacterState.update(s=>{s.character.name='Description QA';s.character.gear.inventory=[];s.character.gear.weapons=[];s.character.gear.armor=[];});
+    const dagger=CharacterCommands.addItem({...CharacterEquipment.mechanics(CharacterEquipment.detect('Dagger')[0]),name:'Dagger'});
+    CharacterCommands.setItemEquipped(dagger,true);
+    const rope=CharacterCommands.addItem({name:'Rope',itemType:'item',notes:'Private rope note'});
+    const magic=CharacterCommands.addItem({name:'Bag of Holding',itemType:'container',isContainer:true});
+    return {dagger,rope,magic,profile:CharacterRoster.activeId()};
+  });
+  console.log('Previewing catalogue');await go('gearPage');await page.locator('[data-open-catalog]').click();await page.locator('#itemSearch').fill('Dagger');
+  const catalog=page.locator('[data-catalog-item="curated:dagger"]');await catalog.locator('summary.catalog-item-copy').click();
+  assert.match(await catalog.locator('[data-item-description]').innerText(),/compact blade/);
+  const count=await page.evaluate(()=>CharacterDerived.inventory().length);assert.equal(count,3,'Reading a preview does not add an item');
+  await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-catalog-description.png`)});
+  await page.locator('#itemDialog [value="cancel"]').click();
+  const gear=id=>page.locator(`.gear-card[data-search-anchor="item:${id}"]`);
+  console.log('Inspecting owned items');for(const id of [ids.dagger,ids.rope,ids.magic])await page.locator(`[data-item-toggle="${id}"]`).click();
+  assert.match(await gear(ids.dagger).locator('[data-item-description]').innerText(),/compact blade/);
+  assert.match(await gear(ids.rope).locator('[data-item-description]').innerText(),/DC 20 Strength/);
+  assert.match(await gear(ids.magic).locator('[data-item-description]').innerText(),/500 pounds/);
+  assert.match(await gear(ids.rope).locator('.item-notes').innerText(),/Private rope note/);
+  assert.equal(await page.evaluate(id=>CharacterDerived.inventory().find(x=>x.id===id).description,ids.dagger),undefined,'Generated prose is not written into the profile');
+  await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-owned-descriptions.png`)});
+  console.log('Inspecting Actions');await go('actionsPage');const action=page.locator(`[data-search-anchor="action:weapon:${ids.dagger}"]`);await action.locator('[data-action-toggle]').click();
+  assert.match(await action.locator('.action-summary').innerText(),/compact blade/);
+  const hit=await page.evaluate(id=>CharacterDerived.weaponAttacks().find(x=>x.id===id).hit,ids.dagger);
+  console.log('Editing own text');await go('gearPage');await gear(ids.dagger).locator('[data-item-edit]').click();
+  assert.equal(await page.locator('#itemEditDescription').inputValue(),'');assert.equal(await page.locator('#itemEditNotes').inputValue(),'');
+  assert.equal(await page.locator('#itemEditPreview [data-item-description]').isVisible(),false,'The editor keeps full base prose collapsed to leave room for editing');
+  await page.locator('#itemEditPreview .item-description-preview>summary').click();
+  assert.equal(await page.locator('#itemEditPreview [data-item-description]').isVisible(),true);
+  assert.match(await page.locator('#itemEditPreview [data-item-description]').innerText(),/compact blade/);
+  const own='Čepel šotků. <img src=x onerror=alert(1)> A unique keepsake.';
+  await page.locator('#itemEditDescription').fill(own);await page.locator('#itemEditNotes').fill('SECRET for this character');
+  await page.locator('#itemEditSaveHomebrew').check();await page.locator('#itemEditForm button[type="submit"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#itemEditDialog').open);
+  assert.equal(await page.evaluate(id=>CharacterDerived.weaponAttacks().find(x=>x.id===id).hit,ids.dagger),hit);
+  const saved=await page.evaluate(id=>{const item=CharacterDerived.inventory().find(x=>x.id===id);return {item,shared:CharacterHomebrewLibrary.items().find(x=>x.libraryId===item.libraryId)};},ids.dagger);
+  assert.equal(saved.item.description,own);assert.equal(saved.item.notes,'SECRET for this character');assert.equal(saved.shared.description,own);assert.equal(saved.shared.notes,undefined);
+  assert.equal(await gear(ids.dagger).locator('[data-item-description] img').count(),0,'Text cannot inject HTML');
+  assert.match(await gear(ids.dagger).locator('[data-item-description]').innerText(),/img src=x/);
+  await gear(ids.dagger).locator('[data-item-edit]').click();assert.equal(await page.locator('#itemEditDescription').inputValue(),own);assert.equal(await page.locator('#itemEditNotes').inputValue(),'SECRET for this character');
+  await page.locator('#itemEditDialog [value="cancel"]').first().click();
+  // Both class providers read the owned item, not another profile's definition.
+  console.log('Checking character isolation');const occult=await page.evaluate(()=>{CharacterRoster.create('Occultist descriptions','occultist');const id=CharacterCommands.addItem({...CharacterEquipment.mechanics(CharacterEquipment.detect('Dagger')[0]),name:'Dagger',description:'Occultist-only blade text'});CharacterCommands.setItemEquipped(id,true);return id;});
+  await go('actionsPage');assert.match(await page.locator('#actionsPage .action-summary').allTextContents().then(x=>x.join('\n')),/Occultist-only blade text/);
+  assert.doesNotMatch(await page.locator('#actionsPage').innerText(),/SECRET for this character|Čepel šotků/);
+  await page.evaluate(id=>CharacterRoster.switchTo(id),ids.profile);await go('gearPage');
+  assert.equal(await page.evaluate(id=>CharacterDerived.inventory().find(x=>x.id===id).description,ids.dagger),own);
+  // Verify new shell assets are really cached, then reload without a network.
+  console.log('Checking offline shell');await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.includes('10.4.4'));
+  assert.ok(await page.evaluate(async()=>{const cache=await caches.open('character-sheet-v10-descriptions-1');return !!await cache.match('./js/core/item-descriptions-data-v10.js?v=10.4.4')&&!!await cache.match('./js/core/item-descriptions-v10.js?v=10.4.4');}));
+  await context.setOffline(true);await page.reload();await page.waitForFunction(()=>window.CharacterItemDescriptions);
+  assert.equal(await page.evaluate(id=>CharacterDerived.inventory().find(x=>x.id===id).description,ids.dagger),own);
+  if(!(await gear(ids.rope).locator('[data-item-description]').isVisible()))await page.locator(`[data-item-toggle="${ids.rope}"]`).click();
+  assert.match(await gear(ids.rope).locator('[data-item-description]').innerText(),/DC 20 Strength/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
+  await context.close();console.log(`${mobile?'mobile':'desktop'}: catalog/owned/Actions descriptions, legacy SRD rules, custom text, safe HTML, separate private notes, both profiles and offline PWA passed`);
+}
+(async()=>{fs.mkdirSync(output,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,proxy:process.env.LIVE_PROXY?{server:process.env.HTTPS_PROXY}:undefined,args:['--no-sandbox','--disable-dev-shm-usage']});try{const base=process.env.APP_URL||`http://127.0.0.1:${server.address().port}/`;await check(browser,base,false);await check(browser,base,true);}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

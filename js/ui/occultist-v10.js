@@ -52,7 +52,7 @@
     const records = [];
     D.weaponAttacks(source).forEach(weapon => {
       const ammunition = weapon.ammunitionType ? D.ammunitionSummaryForWeapon(weapon, source) : null;
-      records.push({ id: `weapon:${weapon.id}`, weaponId: weapon.id, name: weapon.name, action: 'Action', group: 'Weapons', source: 'Weapon', hit: signed(weapon.hit), damage: weapon.damage, rangeText:weapon.rangeText, damageType:weapon.damageType, attackBreakdown:weapon.attackBreakdown, properties:weapon.properties, raw:weapon.raw, summary: [weapon.rangeText, weapon.propertiesText, weapon.mastery ? `Mastery: ${weapon.mastery}` : ''].filter(Boolean).join(' · '), ammunition });
+      records.push({ id: `weapon:${weapon.id}`, weaponId: weapon.id, name: weapon.name, action: 'Action', group: 'Weapons', source: 'Weapon', hit: signed(weapon.hit), damage: weapon.damage, rangeText:weapon.rangeText, damageType:weapon.damageType, attackBreakdown:weapon.attackBreakdown, properties:weapon.properties, raw:weapon.raw, summary: [weapon.rangeText, weapon.propertiesText, weapon.mastery ? `Mastery: ${weapon.mastery}` : '', window.CharacterItemDescriptions.plain(weapon)].filter(Boolean).join(' · '), ammunition });
     });
     for (let spell of knownSpells(source)) {
       if (!Spells.castStatus(spell, source).ok) continue;

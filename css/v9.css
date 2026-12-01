@@ -305,3 +305,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .feature-level-section.upcoming .feature-card>.row-main-wrap .row-main { min-height:44px; padding:7px 9px; }
 .feature-level-section.upcoming .feature-card>.row-main-wrap .row-meta>span:first-child { display:none; }
 .feature-level-section.upcoming .feature-card .badge { padding:2px 5px; font-size:.55rem; }
+.item-description{margin:0 0 16px;line-height:1.55;overflow-wrap:anywhere}
+.item-description h4{margin:12px 0 6px;font:700 11px/1.4 var(--font-body,system-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--gold,#d6b571)}
+.item-description .item-prose{color:var(--text,#eee4d0)}
+.item-description .catalog-rules{margin-top:0}
+.item-draft-preview .item-description{margin-bottom:0;font-weight:400}
+.item-description-preview>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--brass,#d6b571);font-size:.8rem}
+.item-description-preview>summary::before{content:'▸';margin-right:7px}
+.item-description-preview[open]>summary::before{content:'▾'}

@@ -121,3 +121,10 @@ Equipment source: [Mage Hand Press Firearms (2024)](https://magehandpress.com/20
 - Future cards are grey and compact, with readable expanded descriptions and no resource/choice controls. Their level is shown once in the section heading.
 - Gaining a level moves newly acquired upgrades into the owned family exactly once. Expanding or collapsing an acquired family does not affect a separately opened future upgrade.
 - Search, favorites, Overview, both classes and global navigation retain their behavior. Tests cover ownership transitions, grouped current abilities, chronological future cards, independent expansion and read-only future rules on desktop/mobile.
+
+## V10.4.4 item descriptions
+
+- Added original descriptive prose for all 182 standard equipment records and an offline SRD text reference covering 444 equipment/magic item records. Descriptions appear before adding an item, in owned Gear details and in weapon Actions for both classes. Existing campaign/Gunslinger rules and custom text remain intact.
+- Imported or older items gain matching descriptions at render time, without changing their saved stats or notes. Custom base items gain mundane descriptive prose; material names do not invent magical benefits.
+- Custom Item now separates Description & special rules from Personal notes. Shared Homebrew definitions include description only; notes stay with the character. Generated descriptions are previews rather than copied save data.
+- The new text assets are included in the versioned offline shell. Schema/profile storage keys are unchanged.

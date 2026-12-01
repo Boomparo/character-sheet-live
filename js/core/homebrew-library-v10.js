@@ -22,7 +22,9 @@
     item.kind = item.kind === 'Magic Item' ? 'Magic Item' : 'Equipment';
     item.rarity = String(item.rarity || 'Mundane');
     item.category = String(item.category || 'Homebrew');
-    item.description = String(item.description || item.notes || '');
+    item.description = String(item.description ?? item.notes ?? '');
+    // Legacy definitions may have used notes as description; new personal notes stay local.
+    delete item.notes;
     item.source = String(item.source || 'My Homebrew');
     item.homebrew = true;
     item.userHomebrew = true;

@@ -231,7 +231,7 @@
     const tags = (filters.tags || []).map(slug).filter(Boolean);
     const starting = !!filters.starting;
     return sort(all.filter(item => {
-      const haystack = `${item.name} ${item.source} ${item.category} ${item.rarity} ${item.description} ${(item.tags || []).join(' ')}`.toLowerCase();
+      const haystack = `${item.name} ${item.source} ${item.category} ${item.rarity} ${window.CharacterItemDescriptions?.plain(item) || item.description} ${(item.tags || []).join(' ')}`.toLowerCase();
       return (!needle || haystack.includes(needle)) && (rarity === 'all' || item.rarity === rarity) &&
         (kind === 'all' || item.kind === kind) && tags.every(tag => (item.tags || []).includes(tag)) &&
         (!starting || item.kind === 'Equipment');
@@ -268,12 +268,12 @@
     if (item.damageAbility === 'none' || propertyNames(item.properties).includes('Firearm')) push(out, 'Damage ability', item.damageAbility === 'auto' ? 'Uses attack ability (explicit override)' : 'None · Firearm property');
     push(out, 'Weapon Category', raw.weapon_category);
     push(out, 'Weapon Range', raw.weapon_range);
-    if (raw.damage?.damage_dice) push(out, 'Damage', `${raw.damage.damage_dice} ${raw.damage.damage_type?.name || ''}`.trim());
+    if (item.damage || raw.damage?.damage_dice) push(out, 'Damage', `${item.damage || raw.damage.damage_dice} ${item.damageType || raw.damage?.damage_type?.name || ''}`.trim());
     if (raw.two_handed_damage?.damage_dice) push(out, 'Two-Handed Damage', `${raw.two_handed_damage.damage_dice} ${raw.two_handed_damage.damage_type?.name || raw.damage?.damage_type?.name || ''}`.trim());
     if (raw.range?.normal != null) push(out, 'Range', `${raw.range.normal}${raw.range.long ? `/${raw.range.long}` : ''} ft.`);
     if (raw.throw_range?.normal != null) push(out, 'Thrown Range', `${raw.throw_range.normal}${raw.throw_range.long ? `/${raw.throw_range.long}` : ''} ft.`);
     push(out, 'Properties', raw.properties || item.properties);
-    push(out, 'Mastery', raw.mastery?.name || raw.mastery || item.mastery);
+    push(out, 'Mastery', item.mastery || raw.mastery?.name || raw.mastery);
     push(out, 'Armor Category', raw.armor_category);
     if (raw.armor_class?.base != null) push(out, 'AC', String(raw.armor_class.base));
     if (raw.armor_class?.dex_bonus) push(out, 'DEX Bonus', 'Yes');
