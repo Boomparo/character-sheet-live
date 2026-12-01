@@ -45,6 +45,31 @@ async function check(browser,base,mobile){
   assert.equal(await page.locator('[data-feature-toggle="precision-slide"]:visible').count(),0);
   await page.evaluate(()=>{CharacterCommands.setUi('featureSearch','');CharacterState.update(s=>{s.ui.openFeatures=[];});document.querySelector('#toastHost').replaceChildren();});
   await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-features-overview.png`)});
+  // Every future feature is independently visible under the level that grants it.
+  await set('treasureHunter',4);
+  const gameplay=await page.evaluate(()=>JSON.stringify({character:CharacterState.get().character,classes:CharacterState.get().classes}));
+  await page.locator('[data-feature-view="progression"]').click();
+  const level7=page.locator('[data-progression-level="7"]');
+  assert.equal(await level7.locator('[data-feature-toggle="improved-slide"]').isVisible(),true);
+  assert.equal(await level7.locator('[data-feature-toggle="evasion"]').isVisible(),true);
+  assert.equal(await level7.locator('.feature-card').count(),2);
+  const levelOrder=()=>page.locator('[data-progression-level]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.progressionLevel)));
+  let levels=await levelOrder();assert.deepEqual(levels,[...levels].sort((a,b)=>a-b));
+  await level7.locator('[data-feature-toggle="improved-slide"]').click();
+  assert.equal(await page.locator('[data-feature-toggle="indy-maneuvers"]').getAttribute('aria-expanded'),'false');
+  assert.match(await level7.locator('[data-search-anchor="feature:improved-slide"]>.row-detail').innerText(),/20 ft.*10 ft/s);
+  await level7.evaluate(node=>node.scrollIntoView({block:'start'}));
+  await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-level-7-progression.png`)});
+  const futureUse=await page.evaluate(()=>CharacterFeatureLibrary.records(CharacterState.get()).find(f=>f.level>4&&f.uses).id);
+  await page.locator(`[data-feature-toggle="${futureUse}"]`).click();
+  assert.equal(await page.locator(`[data-search-anchor="feature:${futureUse}"]`).locator('[data-feature-use],[data-occult-resource],[data-feature-choice]').count(),0,'Future features are read-only');
+  await page.locator('[data-feature-favorite="legendary-slide"]').click();levels=await levelOrder();assert.deepEqual(levels,[...levels].sort((a,b)=>a-b),'Favorites cannot move level 17 above earlier levels');
+  await page.locator('#featureSearch').fill('Improved Slide');assert.equal(await page.locator('[data-progression-level]').count(),1);assert.equal(await level7.count(),1);
+  await page.locator('#featureSearch').fill('');await page.locator('[data-feature-toggle="improved-slide"]').click();await page.locator('[data-feature-view="available"]').click();assert.equal(await page.locator('[data-feature-toggle="improved-slide"]').count(),0);
+  await page.locator('#searchBtn').click();await page.locator('#globalSearch').fill('Improved Slide');
+  const futureResult=page.locator('#globalSearchResults .search-result').filter({has:page.locator('strong',{hasText:/^Improved Slide$/})});assert.match(await futureResult.innerText(),/LEVEL 7.*UPCOMING/);
+  await futureResult.click();assert.equal(await page.evaluate(()=>CharacterState.get().ui.featureView),'progression');assert.equal(await level7.locator('[data-search-anchor="feature:improved-slide"]>.row-detail').isVisible(),true);
+  assert.equal(await page.evaluate(()=>JSON.stringify({character:CharacterState.get().character,classes:CharacterState.get().classes})),gameplay,'Reading future rules never changes character mechanics');
   for(const cls of ['treasureHunter','occultist']){
     await set(cls,cls==='occultist'?12:20);
     await page.evaluate(()=>{CharacterCommands.setUi('featureView','progression');CharacterState.update(s=>{s.ui.openFeatures=CharacterFeatureLibrary.records(s).map(f=>f.id);});});
@@ -80,6 +105,6 @@ async function check(browser,base,mobile){
   assert.doesNotMatch(await page.locator('#spellsPage').innerText(),/No rules text supplied/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
-  await context.close();console.log(`${mobile?'mobile':'desktop'}: grouped features, nested collapse, bilingual search, favorites, numbers, all English rules and spellbook passed`);
+  await context.close();console.log(`${mobile?'mobile':'desktop'}: overview grouping, chronological progression, visible level 7 upgrades, read-only future features, future/global search, favorites, numbers, both classes and English spellbook passed`);
 }
-(async()=>{fs.mkdirSync(output,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});try{const base=process.env.APP_URL||`http://127.0.0.1:${server.address().port}/`;await check(browser,base,false);await check(browser,base,true);}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
+(async()=>{fs.mkdirSync(output,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,proxy:process.env.LIVE_PROXY?{server:process.env.HTTPS_PROXY}:undefined,args:['--no-sandbox','--disable-dev-shm-usage']});try{const base=process.env.APP_URL||`http://127.0.0.1:${server.address().port}/`;await check(browser,base,false);await check(browser,base,true);}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

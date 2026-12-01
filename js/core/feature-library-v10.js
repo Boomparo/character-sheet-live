@@ -26,7 +26,7 @@
       return false;
     }).map(record=>record.id);
   }
-  const isOpen=(id,source)=>descendants(id,source,true).some(key=>source.ui.openFeatures.includes(key));
+  const isOpen=(id,source)=>source.ui.featureView==='progression'?source.ui.openFeatures.includes(id):descendants(id,source,true).some(key=>source.ui.openFeatures.includes(key));
   function families(source,{progression=false,query='',filter='all'}={}) {
     const values=records(source).filter(feature=>progression||feature.level<=D.level(source));
     const byId=new Map(values.map(feature=>[feature.id,feature])),groups=new Map();
@@ -37,7 +37,7 @@
       if(filter==='subclass' && feature.kind!=='subclass')continue;
       if(filter==='favorites' && !favorites.has(feature.id))continue;
       let root=feature,seen=new Set([root.id]);
-      while(!text && filter!=='favorites' && byId.has(parentOf(root)) && !seen.has(parentOf(root))) {root=byId.get(parentOf(root));seen.add(root.id);}
+      while(!progression && !text && filter!=='favorites' && byId.has(parentOf(root)) && !seen.has(parentOf(root))) {root=byId.get(parentOf(root));seen.add(root.id);}
       if(!groups.has(root.id))groups.set(root.id,{root,members:[],favorite:false,active:false});
       const group=groups.get(root.id);group.members.push(feature);group.favorite ||= favorites.has(feature.id);
     }
@@ -47,7 +47,7 @@
       group.members.sort((a,b)=>a.level-b.level||label(a.name).localeCompare(label(b.name)));
     }
     return result.filter(group=>filter!=='active'||group.active).filter(group=>filter!=='passive'||!group.active)
-      .sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.root.level-b.root.level||label(a.root.name).localeCompare(label(b.root.name)));
+      .sort((a,b)=>(progression?0:Number(b.favorite)-Number(a.favorite))||a.root.level-b.root.level||label(a.root.name).localeCompare(label(b.root.name)));
   }
   function facts(record,source) {
     const level=D.level(source),int=D.mod('INT',source),dex=D.mod('DEX',source),pb=D.pb(source),speed=D.speed(source);

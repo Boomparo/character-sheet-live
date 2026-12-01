@@ -551,11 +551,11 @@
     const resourceId=source.character.classKey==='occultist'?resourceIds[feature.id]:null;
     const used=resourceId?Number(source.classes.occultist.resources[resourceId]||0):Number(source.classes.treasureHunter.featureUses?.[feature.id]||0);
     const remaining=Math.max(0,Number(feature.uses||0)-used);
-    const use=feature.uses?`<div class="charge-row"><span>${remaining}/${feature.uses} uses · ${feature.recovery==='SR'?'Short Rest':feature.recovery==='HOUR'?'1 hour':'Long Rest'}</span><button type="button" class="small-btn" ${resourceId?`data-occult-resource="${resourceId}"`:`data-feature-use="${esc(feature.id)}" data-delta="${remaining?1:-1}"`} ${resourceId&&!remaining?'disabled':''}>${remaining?'Use':'Restore'}</button></div>`:'';
+    const use=feature.uses&&feature.level<=D.level(source)?`<div class="charge-row"><span>${remaining}/${feature.uses} uses · ${feature.recovery==='SR'?'Short Rest':feature.recovery==='HOUR'?'1 hour':'Long Rest'}</span><button type="button" class="small-btn" ${resourceId?`data-occult-resource="${resourceId}"`:`data-feature-use="${esc(feature.id)}" data-delta="${remaining?1:-1}"`} ${resourceId&&!remaining?'disabled':''}>${remaining?'Use':'Restore'}</button></div>`:'';
     return `<article class="row-card feature-card ${open?'open':''} depth-${Math.min(depth,3)} ${feature.level>D.level(source)?'locked':''} ${choiceMissing?'choice-missing':''}" data-search-anchor="feature:${esc(feature.id)}" data-feature-family="${family?esc(feature.id):''}">
       <div class="row-main-wrap"><button type="button" class="row-main" data-feature-toggle="${esc(feature.id)}" aria-expanded="${open}"><span><strong>${esc(ruleLabel(feature.name))}</strong><span class="row-meta"><span>Level ${feature.level}</span>${subclassFeature?`<span>${esc(ruleLabel(subclassFeature.name))}</span>`:''}${feature.kind==='origin'?'<span>Origin</span>':''}<span class="badge">${esc(action)}</span>${family&&members.length>1?`<span>${members.length-1} related rules</span>`:''}${choiceMissing?'<span class="feature-choice-alert">Choice needed</span>':''}</span></span><span aria-hidden="true">${open?'⌄':'›'}</span></button><button type="button" class="favorite ${favorite?'on':''}" data-feature-favorite="${esc(feature.id)}" aria-label="Favorite ${esc(ruleLabel(feature.name))}" aria-pressed="${favorite}">★</button></div>
       ${feature.level<=D.level(source)?featureFactsHtml(feature,source,family):''}
-      <div class="row-detail">${feature.level<=D.level(source)?featureWeaponPicker(feature.id,source):''}${feature.kind==='feat'&&feature.sourceURL?'<small>Rules summary</small>':''}${rulesText(feature.fullText||feature.summary,source)}${feature.sourceURL?`<a class="feat-source-link" href="${esc(feature.sourceURL)}" target="_blank" rel="noopener noreferrer">Full rules · PHB 2024</a>`:''}${source.character.classKey==='treasureHunter'?featureChoices(feature,source):''}${use}${children?`<div class="feature-related"><h3>Related rules and upgrades</h3>${children}</div>`:''}</div>
+      <div class="row-detail">${feature.level<=D.level(source)?featureWeaponPicker(feature.id,source):''}${feature.kind==='feat'&&feature.sourceURL?'<small>Rules summary</small>':''}${rulesText(feature.fullText||feature.summary,source)}${feature.sourceURL?`<a class="feat-source-link" href="${esc(feature.sourceURL)}" target="_blank" rel="noopener noreferrer">Full rules · PHB 2024</a>`:''}${source.character.classKey==='treasureHunter'&&feature.level<=D.level(source)?featureChoices(feature,source):''}${use}${children?`<div class="feature-related"><h3>Related rules and upgrades</h3>${children}</div>`:''}</div>
     </article>`;
   }
 
@@ -573,6 +573,12 @@
     }).join('');
   }
 
+  function renderFeatureProgression(groups,source) {
+    const levels=new Map();
+    for(const group of groups){const level=group.root.level;if(!levels.has(level))levels.set(level,[]);levels.get(level).push(group);}
+    return [...levels].sort(([a],[b])=>a-b).map(([level,entries])=>`<section class="section feature-level-section ${level>D.level(source)?'upcoming':'unlocked'}" data-progression-level="${level}"><div class="section-head"><h2>Level ${level}</h2><span class="eyebrow">${level>D.level(source)?'UPCOMING':'UNLOCKED'} · ${entries.length} ${entries.length===1?'FEATURE':'FEATURES'}</span></div><div class="list feature-tree">${renderFeatureTree(entries)}</div></section>`).join('');
+  }
+
   function renderFeatures() {
     const source=state(), progression=source.ui.featureView==='progression';
     const missing=[...Origin.originIncomplete(source),...D.choiceRequirements(source)];
@@ -581,8 +587,8 @@
     const pinned=groups.filter(group=>group.favorite), active=groups.filter(group=>group.active&&!group.favorite),passive=groups.filter(group=>!group.active&&!group.favorite);
     const max=D.classDefinition(source)?.maxLevel || 20;
     const filters=[['all','All rules'],['active','Active abilities'],['passive','Passive & setup'],['favorites','Starred'],...(source.character.classKey==='treasureHunter'?[['subclass','Subclass']]:[])].map(([key,label])=>`<option value="${key}" ${source.ui.featureFilter===key?'selected':''}>${label}</option>`).join('');
-    const body=narrow?renderFeatureTree(groups):`${pinned.length?section('Starred',`<div class="list feature-tree">${renderFeatureTree(pinned)}</div>`):''}${active.length?section('Active abilities',`<div class="list feature-tree">${renderFeatureTree(active)}</div>`,`<span class="eyebrow">${active.length} CARDS</span>`):''}${passive.length?`<details class="section feature-passive-section" ${source.ui.featurePassiveOpen?'open':''}><summary><strong>Passive & setup</strong><span>${passive.length} cards · expand to browse</span></summary><div class="list feature-tree">${renderFeatureTree(passive)}</div></details>`:''}`;
-    $('#featuresPage').innerHTML=`${pageIntro('FEATURES',progression?`Complete level 1–${max} progression`:'Your abilities, grouped with their upgrades')}<button type="button" class="small-btn" data-rule-browse="feature">Browse class rules</button>
+    const body=progression?renderFeatureProgression(groups,source):narrow?renderFeatureTree(groups):`${pinned.length?section('Starred',`<div class="list feature-tree">${renderFeatureTree(pinned)}</div>`):''}${active.length?section('Active abilities',`<div class="list feature-tree">${renderFeatureTree(active)}</div>`,`<span class="eyebrow">${active.length} CARDS</span>`):''}${passive.length?`<details class="section feature-passive-section" ${source.ui.featurePassiveOpen?'open':''}><summary><strong>Passive & setup</strong><span>${passive.length} cards · expand to browse</span></summary><div class="list feature-tree">${renderFeatureTree(passive)}</div></details>`:''}`;
+    $('#featuresPage').innerHTML=`${pageIntro('FEATURES',progression?`Every feature at the level you gain it · Levels 1–${max}`:'Your abilities, grouped with their upgrades')}<button type="button" class="small-btn" data-rule-browse="feature">Browse class rules</button>
       ${missing.length?`<div class="choice-warning feature-setup-notice"><b>${missing.length} setup choices need attention</b><button type="button" class="small-btn" data-open-builder>Open Builder</button></div>`:''}
       <section class="section feature-library"><input id="featureSearch" class="search-inline" aria-label="Search features" value="${esc(source.ui.featureSearch || '')}" placeholder="Search English or original names…"><div class="feature-toolbar"><select id="featureFilter" aria-label="Filter features">${filters}</select><div class="view-switch"><button type="button" class="filter-btn ${!progression?'active':''}" data-feature-view="available">OVERVIEW</button><button type="button" class="filter-btn ${progression?'active':''}" data-feature-view="progression">LEVELS 1–${max}</button></div></div></section>
       <div class="features-list-section">${body||'<div class="empty">No features match these filters.</div>'}</div>`;
@@ -1788,21 +1794,23 @@
     if (!query) { local.searchResults = []; $('#globalSearchResults').innerHTML = ''; return; }
     const source = state();
     const results = [];
-    FeatureLibrary.records(source).filter(feature=>feature.level<=D.level(source)).forEach(feature => { if (`${feature.name} ${feature.summary} ${feature.fullText || ''} ${ruleLabel(feature.name)} ${ruleLabel(feature.fullText || feature.summary)}`.toLowerCase().includes(query)) results.push({ kind: 'feature', type: 'FEATURE', id: feature.id, title: ruleLabel(feature.name), page: 'featuresPage' }); });
+    FeatureLibrary.records(source).forEach(feature => { if (`${feature.name} ${feature.summary} ${feature.fullText || ''} ${ruleLabel(feature.name)} ${ruleLabel(feature.fullText || feature.summary)}`.toLowerCase().includes(query)) results.push({ kind: 'feature', type: 'FEATURE', id: feature.id, title: ruleLabel(feature.name), level:feature.level, page: 'featuresPage' }); });
     allActionRecords().forEach(action => { if (`${action.name} ${action.summary || ''} ${action.source || ''} ${ruleLabel(action.name)} ${ruleLabel(action.summary)}`.toLowerCase().includes(query)) results.push({ kind: 'action', type: 'ACTION', id: action.id, title: ruleLabel(action.name), page: 'actionsPage' }); });
     if (D.subclassHasSystem('relics', source)) source.classes.treasureHunter.relics.forEach(owned => { const relic = Relics.find(item => item.id === owned.relicId); if (relic && `${relic.name} ${relic.summary} ${relic.fullText || ''} ${ruleLabel(relic.name)} ${ruleLabel(relic.fullText)}`.toLowerCase().includes(query)) results.push({ kind: 'relic', type: 'RELIC', id: owned.instanceId, title: ruleLabel(relic.name), page: 'relicsPage' }); });
     allGearItems(source).forEach(({ item }) => { if (`${item.name} ${item.description || ''} ${item.notes || ''}`.toLowerCase().includes(query)) results.push({ kind: 'item', type: 'ITEM', id: item.id, title: item.name, page: 'gearPage' }); });
     source.campaign.npcs.forEach(npc => { if (`${npc.name} ${npc.profession || ''} ${npc.nationality || ''} ${npc.location || ''} ${npc.notes || ''}`.toLowerCase().includes(query)) results.push({ kind: 'npc', type: 'NPC', id: npc.id, title: npc.name, page: 'npcsPage' }); });
     source.campaign.journal.forEach(entry => { if (`${entry.title} ${entry.type} ${entry.location} ${entry.body}`.toLowerCase().includes(query)) results.push({ kind: 'journal', type: 'JOURNAL', id: entry.id, title: entry.title, page: 'npcsPage' }); });
-    local.searchResults = results.slice(0, 40);
-    $('#globalSearchResults').innerHTML = local.searchResults.map((result, index) => `<button type="button" class="search-result" data-search-result="${index}"><small>${result.type}</small><strong>${esc(result.title)}</strong><i>›</i></button>`).join('') || '<div class="empty">Nothing found.</div>';
+    const future=result=>result.kind==='feature'&&result.level>D.level(source);
+    local.searchResults = results.sort((a,b)=>Number(future(a))-Number(future(b))).slice(0, 40);
+    $('#globalSearchResults').innerHTML = local.searchResults.map((result, index) => `<button type="button" class="search-result" data-search-result="${index}"><small>${result.type}${result.kind==='feature'?` · LEVEL ${result.level}${result.level>D.level(state())?' · UPCOMING':''}`:''}</small><strong>${esc(result.title)}</strong><i>›</i></button>`).join('') || '<div class="empty">Nothing found.</div>';
   }
 
   function focusSearchResult(result) {
     if (!result) return;
     closeDialog('#searchDialog');
     if (result.kind === 'feature') {
-      if (state().ui.featureView !== 'available') C.setUi('featureView', 'available');
+      const view=result.level>D.level(state())?'progression':'available';
+      if (state().ui.featureView !== view) C.setUi('featureView', view);
       if (state().ui.featureFilter !== 'all') C.setUi('featureFilter', 'all');
       C.setUi('featureSearch','');
       if(FeatureLibrary.families(state()).some(group=>!group.active&&group.members.some(member=>member.id===result.id))) C.setUi('featurePassiveOpen',true);
@@ -2003,7 +2011,7 @@
     if (button.dataset.featureView) { C.setUi('featureView', button.dataset.featureView); return; }
     if (button.dataset.featureToggle) {
       const id=button.dataset.featureToggle,source=state();
-      if(FeatureLibrary.isOpen(id,source)) {const related=new Set(FeatureLibrary.descendants(id,source));C.setUi('openFeatures',source.ui.openFeatures.filter(key=>!related.has(key)));}
+      if(FeatureLibrary.isOpen(id,source)) {const related=new Set(source.ui.featureView==='progression'?[id]:FeatureLibrary.descendants(id,source));C.setUi('openFeatures',source.ui.openFeatures.filter(key=>!related.has(key)));}
       else C.toggleOpen('feature',id);
       return;
     }

@@ -292,3 +292,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .feat-browser-filters { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .feat-source-link { color:#e7c17f; font-size:.8rem; }
 @media(max-width:600px) { .feat-browser-filters { grid-template-columns:1fr; } }
+
+.feature-level-section>.section-head { padding-bottom:8px; border-bottom:1px solid #554032; margin-bottom:10px; }
+.feature-level-section>.section-head h2 { margin:0; }
+.feature-level-section.upcoming>.section-head .eyebrow { color:#ceb58b; }
+.feature-level-section .feature-card.locked { opacity:.9; }

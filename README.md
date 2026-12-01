@@ -107,3 +107,10 @@ Equipment source: [Mage Hand Press Firearms (2024)](https://magehandpress.com/20
 - Epic Boon Level 19 is now structured and supports its maximum of 30. Regular +1 Feats remain selectable at the Ability Score cap without granting an illegal increase; ASI cannot exceed 20.
 - Armor/weapon/tool training, skill ranks, senses, Speedy/Boon of Speed, Medium Armor Master, Boon of Fortitude, Archery and Dueling feed the shared derived calculations. Conditional weapon benefits are shown with attacks rather than applied as unconditional damage. Durable and conditional War Caster/Skulker roll benefits are disclosed at their relevant checks. Situational effects, ongoing choice changes and spell usage remain governed by their displayed rules, with initial spell choices shown in Features.
 - Every PHB Feat is validated, applied and undone in the regression suite. Tests also cover prerequisites, spell choices, repeatable options, later armor/Feat eligibility, passive stats, source variants, Epic Boons, import/copy/reload and Prepared isolation.
+
+## V10.4.2: Features shown at the level that grants them
+
+- The full progression view lists each rule independently under its acquisition level. Level 7 now visibly includes Improved Slide alongside Evasion; later upgrades no longer hide under level 1 feature families. Headers show Unlocked/Upcoming and the number of matching features.
+- Overview retains the compact acquired-feature families. Progression follows level order even for starred rules, supports the same search/class filters and expands cards independently. Both Treasure Hunter and Occultist use this rendering.
+- Future rules are readable without use/resource buttons or editable feature choices. Global search can find upcoming rules, labels their level and opens the progression card; currently available results retain priority.
+- Regression checks cover independent future upgrades, chronological ordering, favorites/search, both classes, Overview behavior, read-only future cards and desktop/mobile navigation.

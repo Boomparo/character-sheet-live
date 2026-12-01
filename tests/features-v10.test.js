@@ -51,6 +51,32 @@ test('Feature families contain each available rule once and exclude future or un
   assert.equal(F.families(s).some(g=>g.root.id==='curiosity-collection'),false);
 });
 
+test('Progression exposes every feature independently at its acquisition level, including future upgrades',()=>{
+  const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,4),groups=F.families(s,{progression:true});
+  const expected=F.records(s).map(f=>f.id).sort(),actual=groups.map(g=>g.root.id).sort();
+  assert.deepEqual(plain(actual),plain(expected));assert.ok(groups.every(g=>g.members.length===1));
+  const level7=groups.filter(g=>g.root.level===7).map(g=>g.root.id);
+  assert.ok(level7.includes('evasion'));assert.ok(level7.includes('improved-slide'));
+  assert.ok(groups.find(g=>g.root.id==='legendary-slide')?.root.level===17);
+  assert.equal(F.families(s).some(g=>g.members.some(f=>f.id==='improved-slide')),false);
+});
+
+test('Progression stays in level order despite favorites, and supports search and class filters',()=>{
+  const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,4);s.ui.favoriteFeatures=['legendary-slide'];
+  const levels=F.families(s,{progression:true}).map(g=>g.root.level);assert.deepEqual(plain(levels),plain([...levels].sort((a,b)=>a-b)));
+  assert.equal(F.families(s,{progression:true,query:'Improved Slide'})[0]?.root.id,'improved-slide');
+  assert.ok(F.families(s,{progression:true,filter:'subclass'}).every(g=>g.root.kind==='subclass'));
+  s.character.classKey='occultist';s.character.level=2;
+  const groups=F.families(s,{progression:true});assert.ok(groups.every(g=>g.members.length===1));
+  assert.ok(groups.some(g=>g.root.id==='greater-magic-resistance'&&g.root.level>2));
+});
+
+test('Opening a progression card is independent of its parent and sibling upgrades',()=>{
+  const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,4);s.ui.featureView='progression';s.ui.openFeatures=['improved-slide'];
+  assert.equal(F.isOpen('improved-slide',s),true);assert.equal(F.isOpen('indy-slide',s),false);assert.equal(F.isOpen('indy-maneuvers',s),false);
+  s.ui.featureView='available';s.character.level=8;assert.equal(F.isOpen('indy-maneuvers',s),true);
+});
+
 test('Active, passive, starred, English search and original-name search all keep rules reachable',()=>{
   const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,8);
   assert.ok(F.families(s,{filter:'active'}).every(g=>g.active));
