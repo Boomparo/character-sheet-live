@@ -194,13 +194,6 @@
     $('#builderDialog').close(); toast('Occultist setup saved.');
   }
 
-  function renderLevelUp() {
-    const source = S.get(), target = D.level(source) + 1; if (target > O.maxLevel) { toast('Occultist is already at maximum level.', 'warn'); return; }
-    const features = O.features.filter(feature => feature.level === target);
-    $('#levelUpWizard').innerHTML = `<div class="level-up-progress"><span>${D.level(source)} → ${target}</span><i style="--progress:100%"></i></div><div class="level-up-screen"><small>OCCULTIST LEVEL UP</small><h2>Level ${target}</h2><div class="level-up-stats"><div><span>MAX HP</span><small>${D.hpMax(source)}</small><i>→</i><b>${O.hpMax(target,D.mod('CON',source))}</b></div><div><span>KNOWLEDGE</span><small>${progress(source).knowledge}</small><i>→</i><b>${O.progressionAt(target).knowledge}</b></div><div><span>PREPARED</span><small>${progress(source).prepared}</small><i>→</i><b>${O.progressionAt(target).prepared}</b></div></div>${features.map(feature=>`<article class="occ-level-feature"><small>NEW FEATURE</small><h3>${esc(label(feature.name))}</h3><p>${nl(feature.summary)}</p></article>`).join('')||'<p>No named class feature at this level; progression values still increase.</p>'}${target===2?`<div class="builder-choice-fields"><label>Student mystiky language<input id="levelMysticLanguage" value="${esc(classState(source).choices.mysticLanguage||'')}"></label><label>Student mystiky skill<select id="levelMysticSkill"><option value="">Choose…</option>${['Arcana','History','Insight','Medicine','Religion'].map(skill=>`<option>${skill}</option>`).join('')}</select></label></div>`:''}</div><menu class="level-up-nav"><button type="button" class="ghost" value="cancel" onclick="this.closest('dialog').close()">Cancel</button><button type="button" class="primary" data-occult-level-finish="${target}">Apply level ${target}</button></menu>`;
-    $('#levelUpDialog').showModal();
-  }
-
   document.addEventListener('click', event => {
     const button = event.target.closest('button'); if (!button) return;
     if (button.hasAttribute('data-roster-new')) { event.preventDefault(); event.stopPropagation(); ensureClassDialog(); $('#newCharacterName').value = 'New Character'; $('#classCreateDialog').showModal(); return; }
@@ -224,8 +217,6 @@
     if (button.dataset.potionProgress) { const result=C.progressPotionProject(button.dataset.potionProgress,button.dataset.minutes); if(result.ok)toast(result.complete?'Potion finished and added to Gear.':'Brewing time recorded.'); return; }
     if (button.dataset.potionCancel) { C.cancelPotionProject(button.dataset.potionCancel); toast('Potion batch cancelled.'); return; }
     if (button.id === 'builderBtn' || button.hasAttribute('data-open-builder') || button.dataset.builderTab === 'setup') setTimeout(renderBuilder);
-    if (button.hasAttribute('data-level-up-open')) { event.preventDefault(); event.stopPropagation(); renderLevelUp(); return; }
-    if (button.dataset.occultLevelFinish) { const selections = {}; if ($('#levelMysticLanguage')) selections.mysticLanguage = $('#levelMysticLanguage').value; if ($('#levelMysticSkill')) selections.mysticSkill = $('#levelMysticSkill').value; const result = C.levelUp(button.dataset.occultLevelFinish,selections); if (result.ok) { $('#levelUpDialog').close(); toast(`Occultist level ${result.to} applied.`); } return; }
     if (button.dataset.occultWeapon) { const result = C.executeAction({ name:'Attack', weaponId:button.dataset.occultWeapon, spendAmmo:!!D.weaponAttacks(S.get()).find(weapon=>weapon.id===button.dataset.occultWeapon)?.ammunitionType }); toast(result.ok ? (result.ammunition ? `Attack used 1 ${result.ammunition.type}.` : 'Attack ready.') : 'No carried ammunition.', result.ok?'':'warn'); return; }
     if (button.dataset.occultCast) { const result = C.castOccultistSpell(button.dataset.occultCast); toast(result.ok ? `${label(result.spell.name)} cast${result.slot?` · level ${result.slot} slot used`:''}.` : result.reason==='prepared'?'Prepare this spell at dawn first.':result.reason==='incapacitated'?'Cannot cast while Incapacitated.':'No spell slot available.', result.ok?'':'warn'); return; }
     if (button.dataset.occultResource) { const result=C.useOccultistResource(button.dataset.occultResource,1); toast(result.ok?'Use recorded.':'No uses remaining.',result.ok?'':'warn'); return; }

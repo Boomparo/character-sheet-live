@@ -6,7 +6,7 @@
   const KEY = 'character-sheet-v9';
   const LEGACY_KEYS = ['character-sheet-v7s', 'occultist-sheet-v1'];
   const SCHEMA_VERSION = 20;
-  const APP_VERSION = '10.3.1-storage';
+  const APP_VERSION = '10.4.0-levelup';
   const HISTORY_LIMIT = 20;
   const A = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
   const ITEM_LOCATIONS = ['equipped', 'worn', 'carried', 'back', 'ground', 'storage'];
@@ -37,6 +37,7 @@
       schemaVersion: SCHEMA_VERSION,
       appVersion: APP_VERSION,
       character: {
+        advancements: [],
         name: '', race: '', classKey: 'treasureHunter', level: 1, portrait: '', size: '',
         hp: { current: 10, max: 10, temp: 0, auto: true },
         hitDice: { d6: { spent: 0 }, d8: { spent: 0 }, d10: { spent: 0 }, d12: { spent: 0 } },
@@ -221,6 +222,7 @@
     s.appVersion = APP_VERSION;
 
     const c = s.character;
+    c.advancements = array(c.advancements).filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry));
     const canonicalClass = ClassRegistry?.canonicalId(c.classKey) || (c.classKey === 'treasure' ? 'treasureHunter' : String(c.classKey || 'treasureHunter'));
     c.classKey = canonicalClass || 'treasureHunter';
     s.classes = ClassRegistry?.normalizeStates(s.classes || {}) || s.classes;

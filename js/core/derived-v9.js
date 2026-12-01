@@ -60,12 +60,16 @@
   const featureSubclassDefinition = feature => feature?.kind === 'subclass' ? (T.subclassDefinitions || []).find(entry => entry.id === feature.subclassId) || null : null;
   const featureMatchesSubclass = (feature, value) => feature?.kind !== 'subclass' || featureSubclassDefinition(feature)?.id === subclassDefinition(value)?.id;
 
+  const hasFeat=(name,source)=>window.CharacterFeats?.has(name,source)??(Origin.backgroundFeat(source)===name);
+  const featGrantSource=(name,source)=>Origin.backgroundFeat(source)===name?Origin.BACKGROUND.name:`Level ${window.CharacterFeats?.entries(source).find(e=>window.CharacterFeats.get(e.featId)?.name===name)?.level || '?'} Feat`;
+  const resilientSave=(key,source)=>window.CharacterFeats?.resilient(key,source)??(Origin.backgroundFeat(source)==='Resilient'&&Origin.background(source).resilientAbility===key);
+
   function ability(abilityKey, value) {
     const source = state(value);
     const base = number(source.character.abilities?.[abilityKey], 10);
     const originBonus = number(Origin.abilityBonuses(source)[abilityKey], 0);
     const resilientBonus = Origin.backgroundFeat(source) === 'Resilient' && Origin.background(source).resilientAbility === abilityKey ? 1 : 0;
-    return Math.min(30, base + originBonus + resilientBonus);
+    return Math.min(30, base + originBonus + resilientBonus + (window.CharacterFeats?.abilityBonus(abilityKey,source)||0));
   }
 
   function mod(abilityKey, value) { return S.modifier(ability(abilityKey, value)); }
@@ -454,7 +458,7 @@
     const source = state(value);
     if (source.character.acMode === 'manual') return Math.max(0, number(source.character.acManual, 10));
     const armor = equippedArmor(source);
-    const defence = Origin.backgroundFeat(source) === 'Defence' && armor.item ? 1 : 0;
+    const defence = hasFeat('Defence',source) && armor.item ? 1 : 0;
     return Math.max(0, armorValue(armor, source) + itemAcBonus(source) + relicAcBonus(source) + number(source.character.acBonus) + defence);
   }
 
@@ -468,26 +472,26 @@
     const itemBonus = itemAcBonus(source); if (itemBonus) parts.push(['Equipped items', signed(itemBonus)]);
     const relicBonus = relicAcBonus(source); if (relicBonus) parts.push(['Prepared relics', signed(relicBonus)]);
     const other = number(source.character.acBonus); if (other) parts.push(['Other bonus', signed(other)]);
-    if (Origin.backgroundFeat(source) === 'Defence' && armor.item) parts.push([`Defence · ${Origin.BACKGROUND.name}`, '+1']);
+    if (hasFeat('Defence',source) && armor.item) parts.push([`Defence · ${featGrantSource('Defence',source)}`, '+1']);
     return { value: armorClass(source), label: armor.item ? armor.name : 'Unarmored', parts };
   }
 
   function isSaveProficient(abilityKey, value) {
     const source = state(value);
-    return (activeClass(source)?.saves || []).includes(abilityKey) || (Origin.backgroundFeat(source) === 'Resilient' && Origin.background(source).resilientAbility === abilityKey);
+    return (activeClass(source)?.saves || []).includes(abilityKey) || resilientSave(abilityKey,source);
   }
 
   function saveProficiencySources(abilityKey, value) {
     const source = state(value);
     const sources = [];
     if ((activeClass(source)?.saves || []).includes(abilityKey)) sources.push(activeClass(source)?.name || 'Class');
-    if (Origin.backgroundFeat(source) === 'Resilient' && Origin.background(source).resilientAbility === abilityKey) sources.push(`Resilient · ${Origin.BACKGROUND.name}`);
+    if (resilientSave(abilityKey,source)) sources.push(`Resilient · ${featGrantSource('Resilient',source)}`);
     return sources;
   }
 
   function initiative(value) {
     const source = state(value);
-    const alert = Origin.backgroundFeat(source) === 'Alert' ? pb(source) : 0;
+    const alert = hasFeat('Alert',source) ? pb(source) : 0;
     return mod('DEX', source) + number(source.character.initiativeBonus) + itemInitiativeBonus(source) + relicInitiativeBonus(source) + alert + Rules.exhaustionPenalty(exhaustion(source));
   }
 
@@ -497,7 +501,7 @@
     const manual = number(source.character.initiativeBonus); if (manual) parts.push(['Manual bonus', signed(manual)]);
     const items = itemInitiativeBonus(source); if (items) parts.push(['Equipped items', signed(items)]);
     const relics = relicInitiativeBonus(source); if (relics) parts.push(['Prepared relics', signed(relics)]);
-    if (Origin.backgroundFeat(source) === 'Alert') parts.push([`Alert · ${Origin.BACKGROUND.name}`, signed(pb(source))]);
+    if (hasFeat('Alert',source)) parts.push([`Alert · ${featGrantSource('Alert',source)}`, signed(pb(source))]);
     const penalty = Rules.exhaustionPenalty(exhaustion(source)); if (penalty) parts.push(['Exhaustion', signed(penalty)]);
     return { value: initiative(source), parts };
   }
@@ -562,7 +566,7 @@
   function hpMax(value) {
     const source = state(value);
     if (source.character.hp.auto === false) return Math.max(1, number(source.character.hp.max, 1));
-    const tough = Origin.backgroundFeat(source) === 'Tough' ? 2 * level(source) : 0;
+    const tough = hasFeat('Tough',source) ? 2 * level(source) : 0;
     const definition = activeClass(source);
     return (definition?.hpMax ? definition.hpMax(level(source), mod('CON', source)) : T.hpMax(level(source), mod('CON', source))) + tough;
   }
@@ -583,7 +587,7 @@
     const first = Number(hitDie.slice(1)) || 10;
     const average = definition?.hitDieAverage || Math.floor(first / 2) + 1;
     const parts = [[`${definition?.name || 'Class'} Hit Die`, `${first} + ${Math.max(0, characterLevel - 1)} × ${average}`], ['CON per level', `${signed(constitution)} × ${characterLevel}`]];
-    if (Origin.backgroundFeat(source) === 'Tough') parts.push([`Tough · ${Origin.BACKGROUND.name}`, `+${2 * characterLevel}`]);
+    if (hasFeat('Tough',source)) parts.push([`Tough · ${featGrantSource('Tough',source)}`, `+${2 * characterLevel}`]);
     return { value: hpMax(source), parts };
   }
 
@@ -615,7 +619,7 @@
     if (classSkillProficiencies(source).includes(name)) add(activeClass(source)?.name || 'Class');
     if ((background.skills || []).includes(name)) add(Origin.BACKGROUND.name);
     if ((speciesChoices.skills || []).includes(name)) add(species?.name || 'Species');
-    if (background.feat === 'Skilled' && (background.skilledChoices || []).includes(name)) add('Skilled');
+    if ((background.feat === 'Skilled' && (background.skilledChoices || []).includes(name)) || window.CharacterFeats?.skillChoices(source).includes(name)) add('Skilled');
     if (source.character.classKey === 'treasureHunter' && selected.expertise === name) add('Odborná expertíza', 2);
     if (source.character.classKey === 'occultist' && level(source) >= 2 && selected.mysticSkill === name) add('Student mystiky', entries.length ? 2 : 1);
     if (source.character.classKey === 'occultist' && name === 'MagBlock' && level(source) >= 6) add('Blokování magie');
@@ -738,7 +742,7 @@
     const background = Origin.background(source);
     const origin = source.character.origin || {};
     const classChoices = choices(source);
-    const trained = background.feat === 'Skilled' ? background.skilledChoices || [] : [];
+    const trained = [...(background.feat === 'Skilled' ? background.skilledChoices || [] : []), ...(window.CharacterFeats?.skillChoices(source)||[])];
     const secondaryIsVehicle = Origin.VEHICLES.includes(background.secondary) || /vehicle|train|automobile|motorcycle|aircraft|boat|ship/i.test(background.secondary || '');
     const result = { armor: [], weapons: [], tools: [], vehicles: [], languages: [], senses: [], masteries: weaponMasteryEntries(source) };
     const add = (category, name, grantSource) => {
@@ -921,7 +925,7 @@
       const activeMastery = masterySources.length ? masteryProperty : '';
       const ammoType = weaponAmmunitionType(item);
       const firearm = !!item.firearm || (item.tags || []).includes('firearm') || (/bullet/i.test(ammoType) && /ranged/i.test(`${item.category || ''} ${raw.weapon_range || ''}`));
-      const effects = Origin.backgroundFeat(source) === 'Savage Attacker' ? [{ name: 'Savage Attacker', source: Origin.BACKGROUND.name, summary: Origin.BACKGROUND.feats['Savage Attacker'].description }] : [];
+      const effects = hasFeat('Savage Attacker',source) ? [{ name: 'Savage Attacker', source: featGrantSource('Savage Attacker',source), summary: Origin.BACKGROUND.feats['Savage Attacker'].description }] : [];
       return {
         ...item, ability: abilityKey, hit: mod(abilityKey, source) + pb(source) + enhancement + d20Penalty(source),
         damage: `${dice}${damageModifier ? ` ${signed(damageModifier)}` : ''}${type ? ` ${type}` : ''}`,
@@ -1006,8 +1010,8 @@
   function originActions(value) {
     const source = state(value);
     const records = [];
-    if (Origin.backgroundFeat(source) === 'Healer') records.push({
-      id: 'origin-healer-battle-medic', name: 'Healer: Battle Medic', action: 'Action', source: `Background · ${Origin.BACKGROUND.name}`,
+    if (hasFeat('Healer',source)) records.push({
+      id: 'origin-healer-battle-medic', name: 'Healer: Battle Medic', action: 'Action', source: `Healer · ${featGrantSource('Healer',source)}`,
       group: 'core', summary: 'With a Healer’s Kit, expend one use as an Action. The creature spends one Hit Point Die and regains the die roll + your Proficiency Bonus.'
     });
     const selectedSpecies = Origin.species(source);

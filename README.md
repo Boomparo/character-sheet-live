@@ -89,3 +89,12 @@ Equipment source: [Mage Hand Press Firearms (2024)](https://magehandpress.com/20
 - Downloaded equipment and spell definitions use Cache Storage. Quota recovery evicts only their two legacy generated cache keys, never profiles, Homebrew definitions, legacy backups or unrelated data. Offline built-in definitions remain available.
 - Storage errors distinguish full capacity from blocked access and offer Export all characters. Backups remain available after a failed import.
 - Regression coverage includes a real Chromium quota reproduction of the previous release, file uploads on desktop/mobile, lossless migration, independent tabs, cache eviction and atomic failure/Undo. Run the browser reproduction with `NODE_PATH=/path/to/node_modules CHROMIUM_PATH=/path/to/chromium BASELINE_DIR=/path/to/V10.3.0 node tests/storage-browser-v10.cjs`.
+
+## V10.4.0: Structured Level Up Feats and ASI
+
+- Treasure Hunter and Occultist share one guided Level Up flow. ASI levels (Treasure Hunter 4/8/12/16 and Occultist 4/8/12) offer a dropdown, descriptions, eligibility checks and required subchoices rather than free text. The initial selection library contains the existing campaign Feats plus SRD 2024 Ability Score Improvement and Grappler; it is not the full Player’s Handbook library.
+- ASI supports +2 or +1/+1, enforces the maximum of 20, and previews Ability Scores, Max HP, AC, Initiative and equipped weapon attacks. Occultist also shows Spell Save DC and Spell Attack. Resilient and Skilled collect the relevant Ability Score or three new proficiencies.
+- Canonical character advancements drive stats, Features, skills, saves and supported origin actions. Builder final-score edits subtract existing advancement bonuses, preventing duplicate application. Legacy feat strings remain intact and do not silently grant unverified bonuses.
+- Draft choices do not touch stored character data. Apply commits the feat and level as one Undo action, retains existing damage and never revives a character at 0 HP. A guide opened for one profile cannot apply to another.
+- Regression checks include both classes, later ASI levels, prerequisites, duplicate prevention, caps, HP/attack math, Builder, Undo, import/copy/reload, Prepared state and desktop/mobile/offline flows. See `tests/level-up-v10.test.js` and `tests/level-up-browser-v10.cjs`.
+- SRD descriptions are attributed in [ATTRIBUTION.md](ATTRIBUTION.md).

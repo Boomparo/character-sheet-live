@@ -250,9 +250,9 @@
     const subclass = D.subclassName(source);
     const load = D.encumbrance(source);
     const hasRelics = D.subclassHasSystem('relics', source);
-    const luck = background.feat === 'Lucky' ? (() => {
+    const luck = window.CharacterFeats?.has('Lucky',source) ? (() => {
       const max = D.pb(source), left = Math.max(0, max - (Number(background.luckUsed) || 0));
-      return section('Lucky', `<p class="muted">${esc(ruleLabel(feat.description))}</p><div class="cool-dots">${Array.from({ length: max }, (_, i) => `<button type="button" class="cool-dot ${i < left ? 'filled' : ''}" data-luck-adjust="${i < left ? 1 : -1}"></button>`).join('')}</div>`, `<span class="eyebrow">${left}/${max}</span>`, 'luck-section');
+      return section('Lucky', `<p class="muted">${esc(ruleLabel(Origin.BACKGROUND.feats.Lucky.description))}</p><div class="cool-dots">${Array.from({ length: max }, (_, i) => `<button type="button" class="cool-dot ${i < left ? 'filled' : ''}" data-luck-adjust="${i < left ? 1 : -1}"></button>`).join('')}</div>`, `<span class="eyebrow">${left}/${max}</span>`, 'luck-section');
     })() : '';
 
     $('#characterPage').innerHTML = `${pageIntro('CHARACTER', 'Combat overview and canonical stats')}
@@ -490,7 +490,7 @@
 
   function choiceOptions(definition, selected, source, allSelections = [], index = 0) {
     const option = value => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''} ${definition.unique && allSelections.some((choice, choiceIndex) => choiceIndex !== index && choice === value) ? 'disabled' : ''}>${esc(ruleLabel(value))}</option>`;
-    if (definition.type === 'select') return (T[definition.source] || []).map(option).join('');
+    if (definition.type === 'select') return (definition.options || T[definition.source] || []).map(option).join('');
     if (definition.type === 'skill') return Object.keys(D.SKILLS).filter(name => D.skillStatus(name, source) > 0).map(option).join('');
     if (definition.type === 'weapon') {
       const weapons = [...new Set([...D.weaponAttacks(source, { includeUnequipped: true }).map(weapon => weapon.name), 'Club', 'Dagger', 'Handaxe', 'Javelin', 'Mace', 'Quarterstaff', 'Spear', 'Light Crossbow', 'Shortbow', 'Sling', 'Rapier', 'Scimitar', 'Shortsword', 'Whip', 'Hand Crossbow', 'Heavy Crossbow', 'Longbow', 'Pistol', 'Musket', 'Revolver', 'Rifle', 'Shotgun'])];
@@ -506,6 +506,10 @@
     return `<div class="feature-choices"><div class="eyebrow">REQUIRED CHOICES</div>${definitions.map(definition => {
       const raw = selectedChoices[definition.key];
       const values = Array.isArray(raw) ? raw : [raw || ''];
+      if (/^feat\d+$/.test(definition.key)) {
+        const record=window.CharacterFeats?.records(source).find(e=>e.level===feature.level);
+        return `<div class="choice-field choice-summary"><b>${esc(definition.label)}</b><span>${esc(record?.name || values.filter(Boolean).join(' · ') || 'Not recorded')}</span><small>${record ? 'Applied to your stats. Saved with Level Up.' : 'Legacy choice retained. Ability Scores have not been changed automatically.'}</small></div>`;
+      }
       if (BUILDER_MANAGED_CHOICES.has(definition.key)) {
         const chosen = values.filter(Boolean);
         const labels = definition.key === 'weaponMasteries' ? chosen.map(weaponChoiceLabel) : chosen;
@@ -1130,68 +1134,86 @@
     $('#builderBody').innerHTML = `<div class="builder-data"><p class="muted">Export contains the complete canonical character state. Paste a full V9/V7, Character Craft, roster or simple character JSON to import it.</p><textarea id="builderJson" rows="18" spellcheck="false">${esc(JSON.stringify(state(), null, 2))}</textarea><div class="detail-actions"><button type="button" class="small-btn" data-builder-copy-json>Copy</button><button type="button" class="small-btn" data-export-character>Download</button><button type="button" class="small-btn primary" data-builder-import-json>Import pasted JSON</button></div></div>`;
   }
 
-  function renderBuilderLevelUp() {
-    const source = state();
-    const current = D.level(source);
-    if (current >= 20) {
-      $('#builderBody').innerHTML = '<div class="builder-status complete">Level 20 reached. There is no higher Treasure Hunter level.</div>';
-      return;
-    }
-    const target = current + 1;
-    const preview = S.normalize(S.clone(source), { skipAbilityMigration: true });
-    preview.character.level = target;
-    const features = T.features.filter(feature => feature.level === target && D.featureMatchesSubclass(feature, preview));
-    const featureRows = features.map(feature => `<div class="level-up-feature"><span><b>${esc(ruleLabel(feature.name))}</b><small>${feature.kind === 'subclass' ? esc(D.subclassName(preview) || 'Subclass') : 'Treasure Hunter'}</small></span><em>${esc(actionCode(feature.action))}</em></div>`).join('');
-    const required = Object.entries(T.choiceDefinitions || {}).flatMap(([featureId, definitions]) => {
-      const feature = T.features.find(item => item.id === featureId);
-      return feature?.level === target ? definitions.map(definition => `${feature.name}: ${definition.label}`) : [];
-    });
-    if (target === 3 && !D.subclassName(preview)) required.unshift('Choose and confirm a Treasure Hunter subclass');
-    const changes = [
-      ['Proficiency Bonus', S.signed(D.pb(source)), S.signed(D.pb(preview))],
-      ['Max HP', D.hpMax(source), D.hpMax(preview)],
-      ['Cool Points', T.coolTotal(current), T.coolTotal(target)],
-      ['Cool die', coolDice(1, source), coolDice(1, preview)]
-    ];
-    $('#builderBody').innerHTML = `<section class="level-up-hero"><small>NEXT TREASURE HUNTER LEVEL</small><div><b>${current}</b><i>→</i><strong>${target}</strong></div></section><section class="builder-block"><h3>What changes</h3><div class="level-up-stats">${changes.map(([label, before, after]) => `<div class="${String(before) === String(after) ? 'unchanged' : ''}"><span>${esc(label)}</span><small>${esc(before)}</small><i>→</i><b>${esc(after)}</b></div>`).join('')}</div></section><section class="builder-block"><h3>New features</h3><div class="level-up-features">${featureRows || '<span class="muted">No new named feature at this level.</span>'}</div></section>${required.length ? `<section class="builder-block level-up-required"><h3>Choices during Level Up</h3>${required.map(choice => `<div>• ${esc(choice)}</div>`).join('')}<small>The full-screen guide collects these choices before applying the level.</small></section>` : ''}<button type="button" class="primary level-up-apply" data-level-up-open>Start guided Level Up</button>`;
+  const Feats=window.CharacterFeats;
+  function levelUpStats(source, preview) {
+    const values=[['Proficiency Bonus',S.signed(D.pb(source)),S.signed(D.pb(preview))],['Max HP',D.hpMax(source),D.hpMax(preview)]];
+    if(source.character.classKey==='occultist') {
+      const cls=D.classDefinition(source);
+      values.push(['Knowledge',cls.progressionAt(D.level(source)).knowledge,cls.progressionAt(D.level(preview)).knowledge],['Prepared',cls.progressionAt(D.level(source)).prepared,cls.progressionAt(D.level(preview)).prepared]);
+    } else values.push(['Cool Points',T.coolTotal(D.level(source)),T.coolTotal(D.level(preview))],['Cool die',coolDice(1,source),coolDice(1,preview)]);
+    return values;
   }
-
+  function levelUpStatsHtml(values) {
+    return `<div class="level-up-stats">${values.map(([label,before,after])=>`<div class="${String(before)===String(after)?'unchanged':'changed'}"><span>${esc(label)}</span><small>${esc(before)}</small><i>→</i><b>${esc(after)}</b></div>`).join('')}</div>`;
+  }
+  function renderBuilderLevelUp() {
+    const source=state(),cls=D.classDefinition(source),current=D.level(source),target=current+1;
+    if(current>=cls.maxLevel){$('#builderBody').innerHTML=`<div class="builder-status complete">Level ${cls.maxLevel} reached.</div>`;return;}
+    const preview=S.clone(source);preview.character.level=target;
+    const features=(cls.features||[]).filter(f=>f.level===target&&D.featureMatchesSubclass(f,preview));
+    const saved=Feats.records(source);
+    $('#builderBody').innerHTML=`<section class="level-up-hero"><small>NEXT ${esc(cls.name.toUpperCase())} LEVEL</small><div><b>${current}</b><i>→</i><strong>${target}</strong></div></section><section class="builder-block"><h3>What changes</h3>${levelUpStatsHtml(levelUpStats(source,preview))}</section><section class="builder-block"><h3>New features</h3>${features.map(f=>`<p><b>${esc(ruleLabel(f.name))}</b></p>`).join('')||'<p>No new named feature at this level.</p>'}${Feats.slots(source).includes(target)?'<p>Choose Ability Score Improvement or an eligible Feat. Review its rules and stat changes before applying.</p>':''}</section><button type="button" class="primary level-up-apply" data-level-up-open>Start guided Level Up</button>${saved.length?`<section class="builder-block"><h3>Acquired Feats</h3>${saved.map(f=>`<details><summary>Level ${f.level} · ${esc(f.name)}</summary><p>${nl(f.fullText)}</p></details>`).join('')}</section>`:''}`;
+  }
   function levelUpChoiceDefinitions(target) {
-    return T.features.filter(feature => feature.level === target).flatMap(feature => (T.choiceDefinitions?.[feature.id] || []).map(definition => ({ feature, definition })));
+    const source=state();
+    if(source.character.classKey==='occultist')return target===2 ? [
+      {feature:{name:'Student of Mysticism'},definition:{key:'mysticLanguage',label:'Language',count:1,type:'select',options:['Hebrew','Egyptian','Sanskrit','Enochian']}},
+      {feature:{name:'Student of Mysticism'},definition:{key:'mysticSkill',label:'Skill',count:1,type:'select',options:['Arcana','History','Insight','Medicine','Religion']}}
+    ]:[];
+    return T.features.filter(f=>f.level===target).flatMap(feature=>(T.choiceDefinitions?.[feature.id]||[]).filter(d=>!/^feat\d+$/.test(d.key)).map(definition=>({feature,definition})));
   }
   function levelUpPreview() {
-    const preview = S.normalize(S.clone(state()), { skipAbilityMigration: true });
-    preview.character.level = Math.min(20, D.level(state()) + 1);
-    Object.assign(preview.classes.treasureHunter.choices, S.clone(local.levelUpSelections));
-    if (local.levelUpSelections.subclass != null) preview.classes.treasureHunter.choices.subclassConfirmed = !!local.levelUpSelections.subclass;
+    const source=state(),target=Math.min(D.classDefinition(source).maxLevel,D.level(source)+1);
+    const preview=Feats.slots(source).includes(target)?Feats.preview(source,target,local.levelUpSelections.advancement):S.clone(source);
+    preview.character.level=target;
+    const choices=D.classState(preview).choices;
+    Object.assign(choices,Object.fromEntries(Object.entries(S.clone(local.levelUpSelections)).filter(([key])=>key!=='advancement')));
+    if(source.character.classKey==='treasureHunter'&&local.levelUpSelections.subclass!=null)choices.subclassConfirmed=!!local.levelUpSelections.subclass;
     return preview;
   }
+  function levelUpFeatChoice(source,target,preview) {
+    const draft=local.levelUpSelections.advancement||{},feat=Feats.get(draft.featId),mode=draft.mode||'+2',keys=Object.keys(draft.abilities||{}),result=Feats.validate(source,target,draft);
+    const abilitySelect=(id,selected,exclude='',allowed=S.A)=>`<select id="${id}" data-level-feat-field="ability"><option value="">Choose Ability Score…</option>${allowed.map(k=>`<option value="${k}" ${k===selected?'selected':''} ${k===exclude||D.ability(k,source)+(feat?.kind==='asi'&&mode==='+2'?2:1)>20?'disabled':''}>${k} · ${D.ability(k,source)} → ${D.ability(k,source)+(feat?.kind==='asi'&&mode==='+2'?2:1)}</option>`).join('')}</select>`;
+    let fields='';
+    if(feat?.kind==='asi')fields=`<label>Increase<select id="levelUpAsiMode" data-level-feat-field="mode"><option value="+2" ${mode==='+2'?'selected':''}>+2 to one Ability Score</option><option value="+1/+1" ${mode==='+1/+1'?'selected':''}>+1 to two Ability Scores</option></select></label><div class="form-grid two"><label>First Ability Score${abilitySelect('levelUpAbility1',keys[0]||'',keys[1]||'')}</label>${mode==='+1/+1'?`<label>Second Ability Score${abilitySelect('levelUpAbility2',keys[1]||'',keys[0]||'')}</label>`:''}</div>`;
+    if(feat?.kind==='ability')fields=`<label>Ability Score (+1)${abilitySelect('levelUpAbility1',keys[0]||'','',feat.abilities||S.A)}</label>`;
+    if(feat?.kind==='skills')fields=Array.from({length:3},(_,i)=>`<label>Proficiency ${i+1}<select data-level-feat-field="skill" data-feat-skill="${i}"><option value="">Choose skill or tool…</option>${Origin.PROFICIENCY_CHOICES.map(k=>`<option value="${esc(k)}" ${draft.choices?.skills?.[i]===k?'selected':''} ${draft.choices?.skills?.some((v,j)=>j!==i&&v===k)||D.skillStatus(k,source)>0||D.proficiencyEntries(source).tools.some(t=>t.name===k)||D.proficiencyEntries(source).vehicles.some(t=>t.name===k)?'disabled':''}>${esc(k)}</option>`).join('')}</select></label>`).join('');
+    const stats=S.A.filter(k=>D.ability(k,source)!==D.ability(k,preview)).map(k=>[k,D.ability(k,source),D.ability(k,preview)]);
+    stats.push(['Max HP',D.hpMax(source),D.hpMax(preview)],['AC',D.armorClass(source),D.armorClass(preview)],['Initiative',S.signed(D.initiative(source)),S.signed(D.initiative(preview))]);
+    if(source.character.classKey==='occultist')stats.push(['Spell Save DC',D.spellDC(source),D.spellDC(preview)],['Spell Attack',S.signed(D.spellAttack(source)),S.signed(D.spellAttack(preview))]);
+    const weapons=D.weaponAttacks(source),nextWeapons=D.weaponAttacks(preview);
+    const attacks=nextWeapons.map(w=>{const before=weapons.find(a=>a.id===w.id);return before?`<p><b>${esc(w.name)}</b><br>HIT ${S.signed(before.hit)} → ${S.signed(w.hit)} · DMG ${esc(before.damage)} → ${esc(w.damage)}</p>`:'';}).join('');
+    return `<section class="level-up-choice feat-picker"><label>Feat or Ability Score Improvement<select id="levelUpFeat" data-level-feat-field="feat"><option value="">Choose…</option>${Feats.catalog.map(f=>{const reason=Feats.unavailable(f,source,target);return `<option value="${f.id}" ${f.id===draft.featId?'selected':''} ${reason?'disabled':''}>${esc(f.name)}${reason?' · '+esc(reason):' · '+esc(f.category)}</option>`;}).join('')}</select></label><small>SRD 2024 & campaign library</small>${feat?`<article class="level-feat-rules"><h3>${esc(feat.name)}</h3><div class="row-meta">${esc(feat.category)} · ${esc(feat.source)}${feat.prerequisite?' · '+esc(feat.prerequisite):''}</div><p>${nl(feat.description)}</p></article>${fields}<p id="levelUpValidation" class="${result.ok?'complete':'warning'}" role="status">${result.ok?'Choices complete. Review your changes below.':esc(result.errors.join(' '))}</p>`:'<p>Choose an option to read its rules and make the required choices.</p>'}</section>${feat?`<section class="level-feat-preview" aria-label="Level Up stat preview"><h3>After Level Up</h3>${levelUpStatsHtml(stats)}${attacks}<small>Current damage is retained. Nothing is saved until Apply.${source.character.hp.auto===false?' Manual Max HP remains under your control in Character Builder.':''}</small></section>`:''}`;
+  }
+
   function levelUpChoiceField(feature, definition, source) {
     const raw = local.levelUpSelections[definition.key] ?? source.classes.treasureHunter.choices[definition.key];
     const values = Array.isArray(raw) ? raw : [raw || ''];
     return `<div class="level-up-choice"><b>${esc(ruleLabel(feature.name))}</b><small>${esc(ruleLabel(definition.label))}</small>${Array.from({ length: definition.count }, (_, index) => { const selected = values[index] || ''; return ['select', 'skill', 'weapon'].includes(definition.type) ? `<select data-level-up-choice="${esc(definition.key)}" data-choice-index="${index}"><option value="">Choose…</option>${choiceOptions(definition, selected, source, values, index)}</select>` : `<input data-level-up-choice="${esc(definition.key)}" data-choice-index="${index}" value="${esc(selected)}" placeholder="${esc(definition.placeholder || '')}">`; }).join('')}</div>`;
   }
   function renderLevelUpWizard() {
-    const source = state(), current = D.level(source), target = Math.min(20, current + 1), preview = levelUpPreview();
-    const features = T.features.filter(feature => feature.level === target && D.featureMatchesSubclass(feature, preview));
+    const source = state(), current = D.level(source), target = Math.min(D.classDefinition(source).maxLevel, current + 1), preview = levelUpPreview();
+    const features = (D.classDefinition(source).features||[]).filter(feature => feature.level === target && D.featureMatchesSubclass(feature, preview));
     const definitions = levelUpChoiceDefinitions(target), totalSteps = features.length + 2;
     local.levelUpStep = Math.max(0, Math.min(totalSteps - 1, local.levelUpStep));
     const step = local.levelUpStep;
     let body;
     if (!step) {
-      const changes = [['PB', S.signed(D.pb(source)), S.signed(D.pb(preview))], ['MAX HP', D.hpMax(source), D.hpMax(preview)], ['COOL', T.coolTotal(current), T.coolTotal(target)], ['COOL DIE', coolDice(1, source), coolDice(1, preview)]];
+      const changes = levelUpStats(source,preview);
       body = `<div class="level-up-screen"><small>LEVEL ${current} → ${target}</small><h2>What changes</h2><div class="level-up-stats">${changes.map(([label, before, after]) => `<div><span>${label}</span><small>${before}</small><i>→</i><b>${after}</b></div>`).join('')}</div><p>${features.length} new features${definitions.length ? ` · ${definitions.length} required choices` : ''}</p></div>`;
     } else if (step <= features.length) {
       const feature = features[step - 1];
       body = `<div class="level-up-screen feature"><small>NEW FEATURE · ${step}/${features.length}</small><h2>${esc(ruleLabel(feature.name))}</h2><div class="level-up-feature-meta"><span>Level ${target}</span><span>${esc(actionCode(feature.action))}</span></div><div class="level-up-rules">${rulesText(feature.fullText || feature.summary || 'No additional rules text.', preview)}</div>${feature.cost ? `<div class="feature-cool-cost">${feature.cost} COOL</div>` : ''}</div>`;
-    } else body = `<div class="level-up-screen choices"><small>FINAL STEP</small><h2>${definitions.length ? 'Make your choices' : 'Ready to level up'}</h2>${definitions.length ? definitions.map(({ feature, definition }) => levelUpChoiceField(feature, definition, preview)).join('') : '<p>No new choices are required at this level.</p>'}<p class="muted">Level and choices save together and can be undone as one change.</p></div>`;
+    } else body = `<div class="level-up-screen choices"><small>FINAL STEP</small><h2>${definitions.length || Feats.slots(source).includes(target) ? 'Make your choices' : 'Ready to level up'}</h2>${Feats.slots(source).includes(target)?levelUpFeatChoice(source,target,preview):''}${definitions.length ? definitions.map(({ feature, definition }) => levelUpChoiceField(feature, definition, preview)).join('') : Feats.slots(source).includes(target)?'':'<p>No new choices are required at this level.</p>'}<p class="muted">Level and choices save together and can be undone as one change.</p></div>`;
     const finalStep = step === totalSteps - 1;
-    $('#levelUpWizard').innerHTML = `<div class="level-up-progress"><span>${step + 1}/${totalSteps}</span><i style="--progress:${Math.round((step + 1) / totalSteps * 100)}%"></i></div>${body}<menu class="level-up-nav"><button type="button" class="ghost" data-level-up-back ${step ? '' : 'disabled'}>Back</button>${finalStep ? `<button type="button" class="primary" data-level-up-finish="${target}">Apply level ${target}</button>` : '<button type="button" class="primary" data-level-up-next>Next</button>'}</menu>`;
+    $('#levelUpWizard').innerHTML = `<div class="level-up-progress"><span>${step + 1}/${totalSteps}</span><i style="--progress:${Math.round((step + 1) / totalSteps * 100)}%"></i></div>${body}<menu class="level-up-nav"><button type="button" class="ghost" data-level-up-back ${step ? '' : 'disabled'}>Back</button>${finalStep ? `<button type="button" class="primary" data-level-up-finish="${target}" ${Feats.slots(source).includes(target)&&!Feats.validate(source,target,local.levelUpSelections.advancement).ok?'disabled':''}>Apply level ${target}</button>` : '<button type="button" class="primary" data-level-up-next>Next</button>'}</menu>`;
   }
   function openLevelUpWizard() {
     const target = D.level(state()) + 1;
     local.levelUpStep = 0;
-    local.levelUpSelections = Object.fromEntries(levelUpChoiceDefinitions(target).map(({ definition }) => [definition.key, S.clone(state().classes.treasureHunter.choices[definition.key] || (definition.count > 1 ? [] : ''))]));
+    local.levelUpProfileId=Roster?.activeId();
+    local.levelUpSelections = Object.fromEntries(levelUpChoiceDefinitions(target).map(({ definition }) => [definition.key, S.clone(D.classState(state()).choices[definition.key] || (definition.count > 1 ? [] : ''))]));
+    if(Feats.slots(state()).includes(target))local.levelUpSelections.advancement={featId:'',abilities:{},choices:{}};
     renderLevelUpWizard(); showDialog('#levelUpDialog');
   }
 
@@ -2137,10 +2159,11 @@
     if (button.hasAttribute('data-level-up-next')) { local.levelUpStep++; renderLevelUpWizard(); return; }
     if (button.dataset.levelUpFinish) {
       const target = Number(button.dataset.levelUpFinish);
+      if(local.levelUpProfileId!==Roster?.activeId()){closeDialog('#levelUpDialog');toast('The active character changed. Open Level Up again.','warn');return;}
       const missing = levelUpChoiceDefinitions(target).filter(({ definition }) => { const raw = local.levelUpSelections[definition.key]; const values = Array.isArray(raw) ? raw : [raw]; return values.filter(Boolean).length < definition.count || (definition.unique && new Set(values.filter(Boolean)).size !== values.filter(Boolean).length); });
       if (missing.length) { toast('Complete every required Level Up choice.', 'warn'); return; }
       const result = C.levelUp(target, local.levelUpSelections);
-      if (!result.ok) { toast(result.reason === 'maximum' ? 'Maximum level reached.' : 'Level-up must advance exactly one level.', 'warn'); return; }
+      if (!result.ok) { toast(result.errors?.join(' ') || (result.reason === 'maximum' ? 'Maximum level reached.' : 'Level-up must advance exactly one level.'), 'warn'); return; }
       closeDialog('#levelUpDialog'); closeDialog('#builderDialog'); toastUndo(`Level ${result.to} applied.`); return;
     }
     if (button.hasAttribute('data-builder-copy-json')) {
@@ -2195,6 +2218,21 @@
       C.setUi('tactics', { ...(state().ui.tactics || {}), [target.dataset.tacticsField]: target.value });
       renderTacticsDialog();
       return;
+    }
+    if(target.dataset.levelFeatField) {
+      let draft=local.levelUpSelections.advancement||{};
+      if(target.dataset.levelFeatField==='feat')draft={featId:target.value,mode:'+2',abilities:{},choices:{}};
+      else {
+        const feat=Feats.get(draft.featId);
+        draft.mode=$('#levelUpAsiMode')?.value||'+2';
+        if(target.dataset.levelFeatField==='mode')draft.abilities={};
+        else if(feat?.kind==='asi'||feat?.kind==='ability') {
+          const first=$('#levelUpAbility1')?.value,second=$('#levelUpAbility2')?.value;
+          draft.abilities={};if(first)draft.abilities[first]=feat.kind==='asi'&&draft.mode==='+2'?2:1;
+          if(second)draft.abilities[second]=(draft.abilities[second]||0)+1;
+        } else if(feat?.kind==='skills')draft.choices={skills:$$('[data-feat-skill]').map(e=>e.value)};
+      }
+      local.levelUpSelections.advancement=draft;const focus=target.id;renderLevelUpWizard();if(focus)$('#'+focus)?.focus();return;
     }
     if (target.dataset.levelUpChoice) {
       const key = target.dataset.levelUpChoice, index = Number(target.dataset.choiceIndex) || 0;

@@ -14,7 +14,7 @@
   function records(source) {
     const definition=D.classDefinition(source);
     const values=(definition?.features || []).filter(feature=>source.character.classKey!=='treasureHunter'||D.featureMatchesSubclass(feature,source));
-    return [...values,...(window.CharacterOrigin?.featureRecords(source)||[])];
+    return [...values,...(window.CharacterOrigin?.featureRecords(source)||[]),...(window.CharacterFeats?.records(source)||[])];
   }
   const parentOf=record=>parentOverrides[record.id] || record.parentId || T.featureParentIds?.[record.id] || '';
   function descendants(id,source,availableOnly=false) {

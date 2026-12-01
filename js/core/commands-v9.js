@@ -425,7 +425,7 @@
       const bonuses = Origin.abilityBonuses(state);
       for (const ability of S.A) {
         const resilient = c.origin.background.feat === 'Resilient' && c.origin.background.resilientAbility === ability ? 1 : 0;
-        c.abilities[ability] = clamp(number(payload.abilities?.[ability], 10) - number(bonuses[ability]) - resilient, 1, 30);
+        c.abilities[ability] = clamp(number(payload.abilities?.[ability], 10) - number(bonuses[ability]) - resilient - (window.CharacterFeats?.abilityBonus(ability,state)||0), 1, 30);
       }
       classState.choices.classSkills = takeUnique(payload.classSkills, definition?.skillChoiceCount || 3);
       if (definition?.id === 'treasureHunter') {
@@ -653,7 +653,7 @@
       const bonuses = Origin.abilityBonuses(state);
       for (const ability of S.A) {
         const resilient = Origin.backgroundFeat(state) === 'Resilient' && Origin.background(state).resilientAbility === ability ? 1 : 0;
-        c.abilities[ability] = clamp(number(payload.abilities?.[ability], D.ability(ability, state)) - number(bonuses[ability]) - resilient, 1, 30);
+        c.abilities[ability] = clamp(number(payload.abilities?.[ability], D.ability(ability, state)) - number(bonuses[ability]) - resilient - (window.CharacterFeats?.abilityBonus(ability,state)||0), 1, 30);
       }
       if (!c.hp.auto) c.hp.max = Math.max(1, number(payload.hpMax, c.hp.max));
       const nextMax = D.hpMax(state);
@@ -931,20 +931,30 @@
     const definition = activeDefinition(source);
     const target = clamp(targetLevel, 1, definition?.maxLevel || 20);
     if (target !== current + 1) return { ok: false, reason: current >= (definition?.maxLevel || 20) ? 'maximum' : 'next-level', current, target };
+    const Feats=window.CharacterFeats;
+    const needsFeat=Feats?.slots(source).includes(target);
+    const advancement=needsFeat?Feats.validate(source,target,selections.advancement):null;
+    if(needsFeat&&!advancement.ok)return {ok:false,reason:'feat-choice',errors:advancement.errors};
+    if(!needsFeat&&selections.advancement)return {ok:false,reason:'feat-level',errors:['This level does not grant a Feat.']};
     const oldMax = D.hpMax(source);
     const oldDamage = Math.max(0, oldMax - number(source.character.hp.current));
     update(state => {
       const classState = activeState(state);
       const choices = classState.choices || (classState.choices = {});
       for (const [key, raw] of Object.entries(selections || {})) {
+        if(key==='advancement'||/^feat\d+$/.test(key))continue;
         const value = Array.isArray(raw) ? raw.map(entry => String(entry || '')) : String(raw || '');
         choices[key] = value;
         if (definition?.id === 'treasureHunter' && key === 'subclass') choices.subclassConfirmed = !!value;
       }
       state.character.level = target;
+      if(advancement?.ok){
+        state.character.advancements=[...(state.character.advancements||[]).filter(e=>e.level!==target),advancement.entry];
+        choices[`feat${target}`]=[Feats.get(advancement.entry.featId).name];
+      }
       const nextMax = D.hpMax(state);
       state.character.hp.max = nextMax;
-      state.character.hp.current = Math.max(0, Math.min(nextMax, nextMax - oldDamage));
+      state.character.hp.current = source.character.hp.current <= 0 ? 0 : Math.max(0, Math.min(nextMax, nextMax - oldDamage));
       if (definition?.id === 'treasureHunter') state.classes.treasureHunter.coolUsed = clamp(state.classes.treasureHunter.coolUsed, 0, T.coolTotal(target));
     }, `level-up:${current}:${target}`);
     return { ok: true, from: current, to: target, hpMax: D.hpMax(S.get()), missing: D.choiceRequirements(S.get()) };
