@@ -49,15 +49,30 @@ async function check(browser,base,mobile){
   await set('treasureHunter',4);
   const gameplay=await page.evaluate(()=>JSON.stringify({character:CharacterState.get().character,classes:CharacterState.get().classes}));
   await page.locator('[data-feature-view="progression"]').click();
+  const owned=page.locator('[data-acquired-features]');
+  assert.equal(await owned.count(),1);
+  const ownedCount=await page.evaluate(()=>CharacterFeatureLibrary.records(CharacterState.get()).filter(f=>f.level<=4).length);
+  assert.ok(await owned.locator('.feature-card.depth-0').count()<ownedCount/2,'Acquired rules stay in compact families');
+  assert.equal(await page.locator('[data-progression-level="1"],[data-progression-level="2"],[data-progression-level="3"],[data-progression-level="4"]').count(),0,'Acquired levels do not create repeated sections');
+  await owned.evaluate(el=>el.scrollIntoView({block:'start'}));
+  await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-acquired-families.png`)});
   const level7=page.locator('[data-progression-level="7"]');
   assert.equal(await level7.locator('[data-feature-toggle="improved-slide"]').isVisible(),true);
   assert.equal(await level7.locator('[data-feature-toggle="evasion"]').isVisible(),true);
   assert.equal(await level7.locator('.feature-card').count(),2);
+  assert.ok(Number(await level7.locator('[data-search-anchor="feature:improved-slide"]').evaluate(el=>getComputedStyle(el).opacity))<1,'Future abilities are greyed out');
   const levelOrder=()=>page.locator('[data-progression-level]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.progressionLevel)));
   let levels=await levelOrder();assert.deepEqual(levels,[...levels].sort((a,b)=>a-b));
   await level7.locator('[data-feature-toggle="improved-slide"]').click();
   assert.equal(await page.locator('[data-feature-toggle="indy-maneuvers"]').getAttribute('aria-expanded'),'false');
   assert.match(await level7.locator('[data-search-anchor="feature:improved-slide"]>.row-detail').innerText(),/20 ft.*10 ft/s);
+  await owned.locator('[data-feature-toggle="indy-maneuvers"]').click();
+  await owned.locator('[data-feature-toggle="indy-slide"]').click();
+  await owned.locator('[data-feature-toggle="attack-slide"]').click();
+  assert.equal(await owned.locator('[data-feature-toggle="precision-slide"]').isVisible(),true);
+  await owned.locator('[data-feature-toggle="indy-maneuvers"]').click();
+  assert.equal(await owned.locator('[data-feature-toggle="precision-slide"]').isVisible(),false);
+  assert.equal(await level7.locator('[data-feature-toggle="improved-slide"]').getAttribute('aria-expanded'),'true','Collapsing acquired families does not close independent future cards');
   await level7.evaluate(node=>node.scrollIntoView({block:'start'}));
   await page.screenshot({path:path.join(output,`${mobile?'mobile':'desktop'}-level-7-progression.png`)});
   const futureUse=await page.evaluate(()=>CharacterFeatureLibrary.records(CharacterState.get()).find(f=>f.level>4&&f.uses).id);
@@ -70,6 +85,12 @@ async function check(browser,base,mobile){
   const futureResult=page.locator('#globalSearchResults .search-result').filter({has:page.locator('strong',{hasText:/^Improved Slide$/})});assert.match(await futureResult.innerText(),/LEVEL 7.*UPCOMING/);
   await futureResult.click();assert.equal(await page.evaluate(()=>CharacterState.get().ui.featureView),'progression');assert.equal(await level7.locator('[data-search-anchor="feature:improved-slide"]>.row-detail').isVisible(),true);
   assert.equal(await page.evaluate(()=>JSON.stringify({character:CharacterState.get().character,classes:CharacterState.get().classes})),gameplay,'Reading future rules never changes character mechanics');
+  await set('treasureHunter',6);await page.locator('[data-feature-view="progression"]').click();
+  assert.equal(await page.locator('[data-progression-level="7"] [data-feature-toggle="improved-slide"]').isVisible(),true);
+  await page.evaluate(()=>CharacterCommands.levelUp(7));
+  assert.equal(await page.locator('[data-progression-level="7"]').count(),0);
+  assert.equal(await page.locator('[data-acquired-features] [data-search-anchor="feature:improved-slide"]').count(),1);
+  assert.equal(await page.locator('[data-progression-level="17"] [data-feature-toggle="legendary-slide"]').count(),1);
   for(const cls of ['treasureHunter','occultist']){
     await set(cls,cls==='occultist'?12:20);
     await page.evaluate(()=>{CharacterCommands.setUi('featureView','progression');CharacterState.update(s=>{s.ui.openFeatures=CharacterFeatureLibrary.records(s).map(f=>f.id);});});
@@ -105,6 +126,6 @@ async function check(browser,base,mobile){
   assert.doesNotMatch(await page.locator('#spellsPage').innerText(),/No rules text supplied/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
-  await context.close();console.log(`${mobile?'mobile':'desktop'}: overview grouping, chronological progression, visible level 7 upgrades, read-only future features, future/global search, favorites, numbers, both classes and English spellbook passed`);
+  await context.close();console.log(`${mobile?'mobile':'desktop'}: nested acquired rules, grey chronological future levels, level-up migration without duplicates, read-only future features, future/global search, favorites, numbers, both classes and English spellbook passed`);
 }
 (async()=>{fs.mkdirSync(output,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,proxy:process.env.LIVE_PROXY?{server:process.env.HTTPS_PROXY}:undefined,args:['--no-sandbox','--disable-dev-shm-usage']});try{const base=process.env.APP_URL||`http://127.0.0.1:${server.address().port}/`;await check(browser,base,false);await check(browser,base,true);}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

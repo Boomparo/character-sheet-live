@@ -574,9 +574,16 @@
   }
 
   function renderFeatureProgression(groups,source) {
-    const levels=new Map();
-    for(const group of groups){const level=group.root.level;if(!levels.has(level))levels.set(level,[]);levels.get(level).push(group);}
-    return [...levels].sort(([a],[b])=>a-b).map(([level,entries])=>`<section class="section feature-level-section ${level>D.level(source)?'upcoming':'unlocked'}" data-progression-level="${level}"><div class="section-head"><h2>Level ${level}</h2><span class="eyebrow">${level>D.level(source)?'UPCOMING':'UNLOCKED'} · ${entries.length} ${entries.length===1?'FEATURE':'FEATURES'}</span></div><div class="list feature-tree">${renderFeatureTree(entries)}</div></section>`).join('');
+    const current=D.level(source),owned=groups.filter(group=>group.root.level<=current),levels=new Map();
+    // Acquired upgrades stay inside their family. Future upgrades must remain
+    // independent, even when their parent is already owned.
+    for(const group of groups.filter(group=>group.root.level>current)){
+      const level=group.root.level;if(!levels.has(level))levels.set(level,[]);levels.get(level).push(group);
+    }
+    const ownedCount=owned.reduce((count,group)=>count+group.members.length,0);
+    const acquired=owned.length?`<section class="section feature-acquired-section" data-acquired-features><div class="section-head"><h2>Acquired · Level ${current}</h2><span class="eyebrow">${owned.length} GROUPS · ${ownedCount} RULES</span></div><div class="list feature-tree">${renderFeatureTree([...owned].sort((a,b)=>Number(b.favorite)-Number(a.favorite)))}</div></section>`:'';
+    const upcoming=[...levels].sort(([a],[b])=>a-b).map(([level,entries])=>`<section class="section feature-level-section upcoming" data-progression-level="${level}"><div class="section-head"><h2>Level ${level}</h2><span class="eyebrow">UPCOMING · ${entries.length} ${entries.length===1?'FEATURE':'FEATURES'}</span></div><div class="list feature-tree">${renderFeatureTree(entries)}</div></section>`).join('');
+    return acquired+upcoming;
   }
 
   function renderFeatures() {
@@ -588,7 +595,7 @@
     const max=D.classDefinition(source)?.maxLevel || 20;
     const filters=[['all','All rules'],['active','Active abilities'],['passive','Passive & setup'],['favorites','Starred'],...(source.character.classKey==='treasureHunter'?[['subclass','Subclass']]:[])].map(([key,label])=>`<option value="${key}" ${source.ui.featureFilter===key?'selected':''}>${label}</option>`).join('');
     const body=progression?renderFeatureProgression(groups,source):narrow?renderFeatureTree(groups):`${pinned.length?section('Starred',`<div class="list feature-tree">${renderFeatureTree(pinned)}</div>`):''}${active.length?section('Active abilities',`<div class="list feature-tree">${renderFeatureTree(active)}</div>`,`<span class="eyebrow">${active.length} CARDS</span>`):''}${passive.length?`<details class="section feature-passive-section" ${source.ui.featurePassiveOpen?'open':''}><summary><strong>Passive & setup</strong><span>${passive.length} cards · expand to browse</span></summary><div class="list feature-tree">${renderFeatureTree(passive)}</div></details>`:''}`;
-    $('#featuresPage').innerHTML=`${pageIntro('FEATURES',progression?`Every feature at the level you gain it · Levels 1–${max}`:'Your abilities, grouped with their upgrades')}<button type="button" class="small-btn" data-rule-browse="feature">Browse class rules</button>
+    $('#featuresPage').innerHTML=`${pageIntro('FEATURES',progression?`Acquired abilities grouped · Upcoming features by level`:'Your abilities, grouped with their upgrades')}<button type="button" class="small-btn" data-rule-browse="feature">Browse class rules</button>
       ${missing.length?`<div class="choice-warning feature-setup-notice"><b>${missing.length} setup choices need attention</b><button type="button" class="small-btn" data-open-builder>Open Builder</button></div>`:''}
       <section class="section feature-library"><input id="featureSearch" class="search-inline" aria-label="Search features" value="${esc(source.ui.featureSearch || '')}" placeholder="Search English or original names…"><div class="feature-toolbar"><select id="featureFilter" aria-label="Filter features">${filters}</select><div class="view-switch"><button type="button" class="filter-btn ${!progression?'active':''}" data-feature-view="available">OVERVIEW</button><button type="button" class="filter-btn ${progression?'active':''}" data-feature-view="progression">LEVELS 1–${max}</button></div></div></section>
       <div class="features-list-section">${body||'<div class="empty">No features match these filters.</div>'}</div>`;
@@ -2011,7 +2018,7 @@
     if (button.dataset.featureView) { C.setUi('featureView', button.dataset.featureView); return; }
     if (button.dataset.featureToggle) {
       const id=button.dataset.featureToggle,source=state();
-      if(FeatureLibrary.isOpen(id,source)) {const related=new Set(source.ui.featureView==='progression'?[id]:FeatureLibrary.descendants(id,source));C.setUi('openFeatures',source.ui.openFeatures.filter(key=>!related.has(key)));}
+      if(FeatureLibrary.isOpen(id,source)) {const related=new Set(source.ui.featureView==='progression'&&FeatureLibrary.isFuture(id,source)?[id]:FeatureLibrary.descendants(id,source,true));C.setUi('openFeatures',source.ui.openFeatures.filter(key=>!related.has(key)));}
       else C.toggleOpen('feature',id);
       return;
     }

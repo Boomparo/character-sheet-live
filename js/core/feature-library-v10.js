@@ -20,13 +20,14 @@
   function descendants(id,source,availableOnly=false) {
     const values=records(source),byId=new Map(values.map(record=>[record.id,record]));
     return values.filter(record=>{
-      if(availableOnly && source.ui.featureView!=='progression' && record.level>D.level(source))return false;
+      if(availableOnly && record.level>D.level(source))return false;
       let current=record;const seen=new Set();
       while(current&&!seen.has(current.id)) {if(current.id===id)return true;seen.add(current.id);current=byId.get(parentOf(current));}
       return false;
     }).map(record=>record.id);
   }
-  const isOpen=(id,source)=>source.ui.featureView==='progression'?source.ui.openFeatures.includes(id):descendants(id,source,true).some(key=>source.ui.openFeatures.includes(key));
+  const isFuture=(id,source)=>records(source).some(record=>record.id===id&&record.level>D.level(source));
+  const isOpen=(id,source)=>source.ui.featureView==='progression'&&isFuture(id,source)?source.ui.openFeatures.includes(id):descendants(id,source,true).some(key=>source.ui.openFeatures.includes(key));
   function families(source,{progression=false,query='',filter='all'}={}) {
     const values=records(source).filter(feature=>progression||feature.level<=D.level(source));
     const byId=new Map(values.map(feature=>[feature.id,feature])),groups=new Map();
@@ -37,7 +38,9 @@
       if(filter==='subclass' && feature.kind!=='subclass')continue;
       if(filter==='favorites' && !favorites.has(feature.id))continue;
       let root=feature,seen=new Set([root.id]);
-      while(!progression && !text && filter!=='favorites' && byId.has(parentOf(root)) && !seen.has(parentOf(root))) {root=byId.get(parentOf(root));seen.add(root.id);}
+      while((!progression||feature.level<=D.level(source)) && !text && filter!=='favorites' && byId.has(parentOf(root)) && !seen.has(parentOf(root))) {
+        const parent=byId.get(parentOf(root));if(progression&&parent.level>D.level(source))break;root=parent;seen.add(root.id);
+      }
       if(!groups.has(root.id))groups.set(root.id,{root,members:[],favorite:false,active:false});
       const group=groups.get(root.id);group.members.push(feature);group.favorite ||= favorites.has(feature.id);
     }
@@ -152,5 +155,5 @@
     if(source.character.classKey==='occultist')value=value.replace(/\byour spellcasting (?:ability )?modifier\b(?! \()/g,match=>`${match} (${signed(D.mod('INT',source))})`);
     return value;
   }
-  window.CharacterFeatureLibrary={records,parentOf,descendants,isOpen,families,facts,spellFacts,annotate};
+  window.CharacterFeatureLibrary={records,parentOf,descendants,isFuture,isOpen,families,facts,spellFacts,annotate};
 })();

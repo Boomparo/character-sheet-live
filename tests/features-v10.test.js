@@ -51,10 +51,12 @@ test('Feature families contain each available rule once and exclude future or un
   assert.equal(F.families(s).some(g=>g.root.id==='curiosity-collection'),false);
 });
 
-test('Progression exposes every feature independently at its acquisition level, including future upgrades',()=>{
+test('Hybrid progression nests acquired rules and exposes future upgrades at their acquisition levels',()=>{
   const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,4),groups=F.families(s,{progression:true});
-  const expected=F.records(s).map(f=>f.id).sort(),actual=groups.map(g=>g.root.id).sort();
-  assert.deepEqual(plain(actual),plain(expected));assert.ok(groups.every(g=>g.members.length===1));
+  const expected=F.records(s).map(f=>f.id).sort(),actual=groups.flatMap(g=>g.members.map(f=>f.id)).sort();
+  assert.deepEqual(plain(actual),plain(expected));assert.equal(new Set(actual).size,actual.length);
+  assert.ok(groups.find(g=>g.root.id==='indy-maneuvers').members.some(f=>f.id==='precision-slide'));
+  assert.ok(groups.filter(g=>g.root.level>4).every(g=>g.members.length===1));
   const level7=groups.filter(g=>g.root.level===7).map(g=>g.root.id);
   assert.ok(level7.includes('evasion'));assert.ok(level7.includes('improved-slide'));
   assert.ok(groups.find(g=>g.root.id==='legendary-slide')?.root.level===17);
@@ -67,14 +69,28 @@ test('Progression stays in level order despite favorites, and supports search an
   assert.equal(F.families(s,{progression:true,query:'Improved Slide'})[0]?.root.id,'improved-slide');
   assert.ok(F.families(s,{progression:true,filter:'subclass'}).every(g=>g.root.kind==='subclass'));
   s.character.classKey='occultist';s.character.level=2;
-  const groups=F.families(s,{progression:true});assert.ok(groups.every(g=>g.members.length===1));
+  const groups=F.families(s,{progression:true});assert.ok(groups.filter(g=>g.root.level>2).every(g=>g.members.length===1));
+  assert.ok(groups.find(g=>g.root.id==='occult-spellcasting').members.some(f=>f.id==='magical-energy'));
   assert.ok(groups.some(g=>g.root.id==='greater-magic-resistance'&&g.root.level>2));
 });
 
 test('Opening a progression card is independent of its parent and sibling upgrades',()=>{
   const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,4);s.ui.featureView='progression';s.ui.openFeatures=['improved-slide'];
   assert.equal(F.isOpen('improved-slide',s),true);assert.equal(F.isOpen('indy-slide',s),false);assert.equal(F.isOpen('indy-maneuvers',s),false);
-  s.ui.featureView='available';s.character.level=8;assert.equal(F.isOpen('indy-maneuvers',s),true);
+  s.character.level=8;assert.equal(F.isOpen('indy-maneuvers',s),true);
+  s.ui.openFeatures=['legendary-slide'];assert.equal(F.isOpen('indy-maneuvers',s),false);assert.equal(F.isOpen('legendary-slide',s),true);
+  s.ui.featureView='available';s.ui.openFeatures=['improved-slide'];assert.equal(F.isOpen('indy-maneuvers',s),true);
+});
+
+test('A newly acquired upgrade moves from its future level into the owned family exactly once',()=>{
+  const c=runtime(),F=c.CharacterFeatureLibrary,s=hunter(c,6);
+  let groups=F.families(s,{progression:true});assert.ok(groups.some(g=>g.root.id==='improved-slide'&&g.root.level===7));
+  assert.ok(!groups.find(g=>g.root.id==='indy-maneuvers').members.some(f=>f.id==='improved-slide'));
+  s.character.level=7;groups=F.families(s,{progression:true});
+  assert.equal(groups.some(g=>g.root.id==='improved-slide'),false);
+  assert.ok(groups.find(g=>g.root.id==='indy-maneuvers').members.some(f=>f.id==='improved-slide'));
+  assert.equal(groups.flatMap(g=>g.members).filter(f=>f.id==='improved-slide').length,1);
+  assert.ok(groups.some(g=>g.root.id==='legendary-slide'&&g.members.length===1));
 });
 
 test('Active, passive, starred, English search and original-name search all keep rules reachable',()=>{

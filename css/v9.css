@@ -296,4 +296,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .feature-level-section>.section-head { padding-bottom:8px; border-bottom:1px solid #554032; margin-bottom:10px; }
 .feature-level-section>.section-head h2 { margin:0; }
 .feature-level-section.upcoming>.section-head .eyebrow { color:#ceb58b; }
-.feature-level-section .feature-card.locked { opacity:.9; }
+
+
+.feature-acquired-section>.section-head { flex-wrap:wrap; gap:6px; }
+.feature-level-section.upcoming .feature-card.locked { opacity:.78; }
+.feature-level-section.upcoming .feature-card.locked.open { opacity:1; }
+.feature-level-section.upcoming .feature-card .row-main strong { color:#b6b1aa; }
+.feature-level-section.upcoming .feature-card>.row-main-wrap .row-main { min-height:44px; padding:7px 9px; }
+.feature-level-section.upcoming .feature-card>.row-main-wrap .row-meta>span:first-child { display:none; }
+.feature-level-section.upcoming .feature-card .badge { padding:2px 5px; font-size:.55rem; }

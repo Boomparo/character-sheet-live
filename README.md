@@ -114,3 +114,10 @@ Equipment source: [Mage Hand Press Firearms (2024)](https://magehandpress.com/20
 - Overview retains the compact acquired-feature families. Progression follows level order even for starred rules, supports the same search/class filters and expands cards independently. Both Treasure Hunter and Occultist use this rendering.
 - Future rules are readable without use/resource buttons or editable feature choices. Global search can find upcoming rules, labels their level and opens the progression card; currently available results retain priority.
 - Regression checks cover independent future upgrades, chronological ordering, favorites/search, both classes, Overview behavior, read-only future cards and desktop/mobile navigation.
+
+## V10.4.3: Compact acquired families with upcoming levels
+
+- The full progression view starts with acquired feature families, retaining nested upgrades instead of repeating every owned rule as a standalone level card. Upcoming features stay independent under their acquisition level.
+- Future cards are grey and compact, with readable expanded descriptions and no resource/choice controls. Their level is shown once in the section heading.
+- Gaining a level moves newly acquired upgrades into the owned family exactly once. Expanding or collapsing an acquired family does not affect a separately opened future upgrade.
+- Search, favorites, Overview, both classes and global navigation retain their behavior. Tests cover ownership transitions, grouped current abilities, chronological future cards, independent expansion and read-only future rules on desktop/mobile.
